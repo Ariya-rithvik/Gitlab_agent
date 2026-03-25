@@ -1,0 +1,81 @@
+name: agentcore-conductor
+description: >
+  AgentCore Conductor — orchestrates a full sprint from GitLab issue to MR.
+  Sequences Planner → Coder → Reviewer → Bug Scout with Conference Room
+  checkpoints at 20/40/60/80/100% milestones. Uses Anthropic Claude via
+  GitLab Duo Agent Platform. Stores state in Google Cloud Firestore.
+
+trigger:
+  type: label
+  label: "agentcore::run"
+  resource: issue
+
+steps:
+  - name: planner
+    description: Break the issue into an ordered sprint plan
+    prompt: |
+      You are the AgentCore Planner. Read issue {{ inputs.issue.title }} and description:
+      {{ inputs.issue.description }}
+
+      Use the agentcore-oracle skill to search the codebase for existing patterns
+      before planning. Never plan work that already exists.
+
+      Return a JSON sprint plan:
+      {
+        "sprint_id": "sprint-{{ inputs.issue.iid }}-{{ timestamp }}",
+        "issue_title": "{{ inputs.issue.title }}",
+        "total_tasks": <number>,
+        "tasks": [
+          {
+            "id": "task-1",
+            "title": "<short title>",
+            "description": "<what to implement>",
+            "files_to_modify": ["<path>"],
+            "files_to_create": ["<path>"],
+            "depends_on": [],
+            "priority": "critical|high|medium|low"
+          }
+        ]
+      }
+      Return ONLY valid JSON.
+    skills:
+      - agentcore-oracle
+    tools:
+      - read_file
+      - search_code
+    output: sprint_plan
+
+  - name: session_start
+    description: Start Ledger session and create feature branch
+    command: |
+      python tools/conductor/run.py \
+        --action session_start \
+        --issue-iid {{ inputs.issue.iid }} \
+        --project-id {{ inputs.project.id }} \
+        --sprint-plan '{{ steps.planner.sprint_plan }}'
+    output: session_id
+
+  - name: execute_sprint
+    description: Run all sprint tasks with milestone checkpoints
+    command: |
+      python tools/conductor/run.py \
+        --action execute \
+        --issue-iid {{ inputs.issue.iid }} \
+        --project-id {{ inputs.project.id }} \
+        --session-id {{ steps.session_start.session_id }} \
+        --sprint-plan '{{ steps.planner.sprint_plan }}'
+    output: sprint_result
+
+  - name: final_report
+    description: Post final summary to MR
+    prompt: |
+      The sprint is complete. Sprint result: {{ steps.execute_sprint.sprint_result }}
+
+      Post a final summary comment to MR using create_note tool. Include:
+      - How many tasks completed vs blocked
+      - Files changed
+      - Final verdict from last Conference Room
+      - Instructions for reverting: /agentcore revert {{ steps.session_start.session_id }}
+    tools:
+      - create_note
+      - create_merge_request_note

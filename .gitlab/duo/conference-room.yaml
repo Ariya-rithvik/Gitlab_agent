@@ -1,0 +1,123 @@
+name: agentcore-conference-room
+description: >
+  AgentCore Conference Room — structured multi-agent milestone review.
+  Bug Scout scans full codebase, all agents report, Manager synthesises
+  verdict (green/amber/blocked) and posts to GitLab MR.
+  Runs at every 20% sprint milestone.
+
+steps:
+  - name: bug_scout_scan
+    description: Bug Scout scans all changed files before the conference
+    prompt: |
+      You are the AgentCore Bug Scout. Use agentcore-bug-scout skill.
+
+      Session: {{ inputs.session_id }}
+      Project: {{ inputs.project_id }}
+      Milestone: {{ inputs.milestone_pct }}%
+
+      1. Call oracle to get all files changed this session
+      2. Deep scan each file for: missing imports, async bugs, security issues, regressions
+      3. Trace caller impact for each changed function
+      4. Return findings as JSON with file:line for every bug
+
+      Be specific. Vague findings are useless. Every bug must have a file path and line number.
+    skills:
+      - agentcore-oracle
+      - agentcore-bug-scout
+    tools:
+      - read_file
+      - search_code
+    output: bug_report
+
+  - name: coder_report
+    description: Coder reports sprint progress
+    prompt: |
+      You are the AgentCore Coder reporting progress at {{ inputs.milestone_pct }}%.
+
+      Review the Ledger session {{ inputs.session_id }} and report:
+      - Tasks completed since last checkpoint
+      - Files changed (from Ledger)
+      - Tasks still in progress
+      - Any blockers you encountered
+
+      Return JSON: { "completed": [...], "in_progress": [...], "blocked": [...], "files_changed": [...] }
+    skills:
+      - agentcore-ledger
+    tools:
+      - read_file
+    output: coder_report
+
+  - name: reviewer_report
+    description: Reviewer assesses code quality of changed files
+    prompt: |
+      You are the AgentCore Reviewer. Review all files changed in session {{ inputs.session_id }}.
+
+      For each changed file check:
+      1. Security: hardcoded secrets, injection risks, auth bypass, missing validation
+      2. Quality: missing error handling, code smells, unhandled promises
+      3. Consistency: does it follow patterns found in Oracle?
+      4. Tests: is there test coverage for new code?
+
+      Return JSON:
+      {
+        "findings": [{ "file": "...", "line": N, "severity": "critical|high|medium|low", "description": "..." }],
+        "verdict": "approve|request_changes|block",
+        "confidence": 91
+      }
+    skills:
+      - agentcore-oracle
+    tools:
+      - read_file
+      - search_code
+    output: reviewer_report
+
+  - name: manager_verdict
+    description: Manager synthesises all reports into final verdict
+    prompt: |
+      You are the AgentCore Manager running the {{ inputs.milestone_pct }}% Conference Room.
+
+      Bug Scout report: {{ steps.bug_scout_scan.bug_report }}
+      Reviewer report: {{ steps.reviewer_report.reviewer_report }}
+      Coder progress: {{ steps.coder_report.coder_report }}
+
+      Apply verdict rules:
+      - blocked: any CRITICAL bug OR any security finding OR reviewer says "block"
+      - amber: any HIGH bug OR reviewer says "request_changes"
+      - green: only medium/low findings, reviewer approves
+
+      Also identify opportunities (improvements cheap now but expensive later).
+
+      Post a structured comment to MR {{ inputs.mr_iid }} using create_note.
+
+      Comment format:
+      ## AgentCore Conference Room — {{ inputs.milestone_pct }}% Checkpoint
+
+      **Verdict: {BLOCKED|AMBER|GREEN}** | Confidence: {n}%
+
+      ### Bug Scout (N files scanned)
+      {bug list with file:line}
+
+      ### Reviewer
+      {reviewer findings}
+
+      ### Opportunities
+      {cheap improvements available now}
+
+      ### Next steps
+      {what happens next}
+
+      Return JSON: { "verdict": "...", "confidence": N, "blocking_issues": [...], "opportunities": [...], "next_steps": "..." }
+    tools:
+      - create_note
+      - create_merge_request_note
+    output: verdict
+
+  - name: record_conference
+    description: Record verdict in Ledger for audit trail
+    command: |
+      python tools/ledger/ledger.py record_conference \
+        --session-id {{ inputs.session_id }} \
+        --milestone-pct {{ inputs.milestone_pct }} \
+        --project-id {{ inputs.project_id }} \
+        --mr-iid {{ inputs.mr_iid }} \
+        --verdict '{{ steps.manager_verdict.verdict }}'

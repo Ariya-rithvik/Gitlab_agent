@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>AgentCore · GitLab</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --gl-font:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans',Ubuntu,Cantarell,'Helvetica Neue',sans-serif;
+  --gl-mono:'JetBrains Mono','Menlo','DejaVu Sans Mono','Consolas',monospace;
+  --gl-orange:#fc6d26;
+  --gl-bg:#fff;--gl-bg-subtle:#fafafa;--gl-bg-overlay:#f0f0f0;
+  --gl-border:#dcdcde;--gl-border-strong:#bfbfc3;
+  --gl-txt:#303030;--gl-txt-2:#666;--gl-txt-3:#89888d;
+  --gl-link:#1f75cb;
+  --gl-green:#108548;--gl-green-bg:#ecf4ee;--gl-green-bd:#b7dfbe;
+  --gl-blue:#1f75cb;--gl-blue-bg:#e9f3fd;--gl-blue-bd:#b8d4f5;
+  --gl-red:#dd2b0e;--gl-red-bg:#fce8e5;--gl-red-bd:#f7c0b7;
+  --gl-amber:#ab6100;--gl-amber-bg:#fef3ec;--gl-amber-bd:#fcd0b2;
+  --gl-purple:#4d3fc7;--gl-purple-bg:#f4f0ff;--gl-purple-bd:#d9cff7;
+  --gl-teal:#22797c;--gl-teal-bg:#e6f4f5;--gl-teal-bd:#aad9da;
+  --gl-neutral-50:#f5f5f5;--gl-neutral-100:#e9e9e9;--gl-neutral-200:#dbdbdb;
+  --gl-r:4px;--gl-r-md:6px;
+  --sidebar:256px;--topbar:40px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--gl-font);font-size:14px;line-height:1.5;color:var(--gl-txt);background:var(--gl-bg)}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:var(--gl-border);border-radius:3px}
+
+/* TOP NAV */
+.nav{height:var(--topbar);background:#1f1e24;display:flex;align-items:center;padding:0 12px;gap:8px;flex-shrink:0;z-index:10}
+.nav-logo{display:flex;align-items:center;gap:7px;text-decoration:none;margin-right:4px}
+.nav-logo svg{width:22px;height:22px}
+.nav-logo-txt{font-size:14px;font-weight:600;color:#fff;letter-spacing:-.2px}
+.nav-divider{width:1px;height:18px;background:rgba(255,255,255,.15)}
+.nav-lnk{color:rgba(255,255,255,.7);font-size:13px;padding:3px 8px;border-radius:var(--gl-r);cursor:pointer}
+.nav-lnk:hover{color:#fff;background:rgba(255,255,255,.1)}
+.nav-search{flex:1;max-width:300px;margin:0 4px}
+.nav-search input{width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:var(--gl-r);padding:4px 10px;color:rgba(255,255,255,.8);font-size:13px;font-family:var(--gl-font);outline:none}
+.nav-search input::placeholder{color:rgba(255,255,255,.4)}
+.nav-search input:focus{border-color:rgba(255,255,255,.4)}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:4px}
+.nav-icon-btn{width:28px;height:28px;border-radius:var(--gl-r);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.65);cursor:pointer;border:none;background:transparent}
+.nav-icon-btn:hover{background:rgba(255,255,255,.1);color:#fff}
+.nav-avatar{width:24px;height:24px;border-radius:50%;background:var(--gl-orange);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;cursor:pointer}
+
+/* LAYOUT */
+.layout{display:flex;height:calc(100vh - var(--topbar));overflow:hidden}
+
+/* SIDEBAR */
+.sidebar{width:var(--sidebar);background:var(--gl-bg-subtle);border-right:1px solid var(--gl-border);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden}
+.sb-ctx{padding:10px 12px 8px;border-bottom:1px solid var(--gl-border)}
+.sb-ctx-type{font-size:11px;color:var(--gl-txt-3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.sb-ctx-row{display:flex;align-items:center;gap:8px}
+.sb-ctx-av{width:24px;height:24px;border-radius:var(--gl-r);background:var(--gl-orange);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0}
+.sb-ctx-name{font-size:14px;font-weight:600;color:var(--gl-txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-nav{flex:1;overflow-y:auto;padding:6px 4px}
+.sb-section{padding:12px 10px 4px;font-size:11px;font-weight:600;color:var(--gl-txt-3);text-transform:uppercase;letter-spacing:.07em}
+.sb-item{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--gl-r-md);cursor:pointer;color:var(--gl-txt-2);font-size:14px;margin-bottom:1px;border:1px solid transparent}
+.sb-item:hover{background:var(--gl-neutral-100);color:var(--gl-txt)}
+.sb-item.active{background:#ebebff;color:var(--gl-purple);font-weight:500}
+.sb-ico{width:16px;height:16px;flex-shrink:0}
+.sb-badge{margin-left:auto;font-size:11px;font-weight:600;padding:1px 6px;border-radius:20px;line-height:1.6}
+.sb-badge.ok{background:var(--gl-green-bg);color:var(--gl-green)}
+.sb-badge.err{background:var(--gl-red-bg);color:var(--gl-red)}
+.sb-foot{padding:10px 12px;border-top:1px solid var(--gl-border)}
+.sb-sprint{background:var(--gl-bg);border:1px solid var(--gl-border);border-radius:var(--gl-r-md);padding:10px 12px}
+.sb-sprint-lbl{font-size:11px;color:var(--gl-txt-3);margin-bottom:2px}
+.sb-sprint-name{font-size:13px;font-weight:500;color:var(--gl-txt);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog{height:4px;background:var(--gl-neutral-100);border-radius:2px;overflow:hidden}
+.prog-fill{height:100%;background:var(--gl-green);border-radius:2px;transition:width 1s}
+.sb-sprint-pct{font-size:12px;color:var(--gl-green);font-weight:500;margin-top:4px}
+
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+
+/* BREADCRUMB */
+.breadcrumb{padding:8px 16px 0;display:flex;align-items:center;gap:4px;font-size:13px;color:var(--gl-txt-3);flex-shrink:0}
+.bc-link{color:var(--gl-link);text-decoration:none}.bc-link:hover{text-decoration:underline}
+.bc-sep{color:var(--gl-neutral-200);margin:0 1px}
+.bc-cur{color:var(--gl-txt);font-weight:500}
+
+/* PAGE HEADER */
+.page-hd{padding:10px 16px 0;display:flex;align-items:flex-start;justify-content:space-between;flex-shrink:0;gap:12px}
+.page-title{font-size:20px;font-weight:600;color:var(--gl-txt);line-height:1.3}
+.page-sub{font-size:13px;color:var(--gl-txt-2);margin-top:2px}
+.page-actions{display:flex;align-items:center;gap:8px;flex-shrink:0;margin-top:2px}
+
+/* TABS */
+.tabs{padding:0 16px;border-bottom:1px solid var(--gl-border);display:flex;margin-top:12px;flex-shrink:0;overflow-x:auto}
+.tab{padding:8px 14px;font-size:14px;color:var(--gl-txt-2);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;align-items:center;gap:6px;white-space:nowrap;user-select:none}
+.tab:hover{color:var(--gl-txt)}
+.tab.active{color:var(--gl-purple);border-bottom-color:var(--gl-purple);font-weight:500}
+.tab-cnt{font-size:11px;background:var(--gl-neutral-100);color:var(--gl-txt-2);padding:1px 6px;border-radius:10px;font-weight:600}
+.tab.active .tab-cnt{background:var(--gl-purple-bg);color:var(--gl-purple)}
+
+/* CONTENT */
+.content{flex:1;overflow-y:auto;padding:16px}
+.view{display:none}.view.active{display:block}
+
+/* STAT GRID */
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.stat-card{background:var(--gl-bg);border:1px solid var(--gl-border);border-radius:var(--gl-r-md);padding:14px 16px}
+.stat-lbl{font-size:12px;color:var(--gl-txt-2);margin-bottom:4px}
+.stat-val{font-size:24px;font-weight:600;line-height:1.2}
+.stat-delta{font-size:12px;color:var(--gl-txt-3);margin-top:3px}
+.stat-delta.pos{color:var(--gl-green)}
+
+/* CARD */
+.card{background:var(--gl-bg);border:1px solid var(--gl-border);border-radius:var(--gl-r-md);overflow:hidden;margin-bottom:0}
+.card-hd{padding:11px 16px;border-bottom:1px solid var(--gl-border);display:flex;align-items:center;justify-content:space-between;background:var(--gl-bg-subtle)}
+.card-title{font-size:14px;font-weight:600;color:var(--gl-txt)}
+.card-body{padding:12px 16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:500;line-height:1.6;white-space:nowrap}
+.badge-success{background:var(--gl-green-bg);color:var(--gl-green)}
+.badge-danger{background:var(--gl-red-bg);color:var(--gl-red)}
+.badge-warning{background:var(--gl-amber-bg);color:var(--gl-amber)}
+.badge-info{background:var(--gl-blue-bg);color:var(--gl-blue)}
+.badge-neutral{background:var(--gl-neutral-100);color:var(--gl-txt-2)}
+.badge-primary{background:var(--gl-purple-bg);color:var(--gl-purple)}
+.badge-teal{background:var(--gl-teal-bg);color:var(--gl-teal)}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--gl-r);font-size:13px;font-family:var(--gl-font);font-weight:500;cursor:pointer;border:1px solid;line-height:1.4;transition:background .1s,border-color .1s}
+.btn-default{background:var(--gl-bg);border-color:var(--gl-border-strong);color:var(--gl-txt)}
+.btn-default:hover{background:var(--gl-neutral-50)}
+.btn-primary{background:var(--gl-purple);border-color:var(--gl-purple);color:#fff}
+.btn-primary:hover{background:#3d2fbf;border-color:#3d2fbf}
+.btn-danger{background:var(--gl-bg);border-color:var(--gl-red);color:var(--gl-red)}
+.btn-danger:hover{background:var(--gl-red-bg)}
+.btn-sm{padding:5px 10px;font-size:12px}
+.btn-xs{padding:3px 8px;font-size:11px}
+
+/* TABLE */
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{padding:8px 12px;text-align:left;font-size:12px;font-weight:600;color:var(--gl-txt-2);border-bottom:1px solid var(--gl-border);background:var(--gl-bg-subtle);text-transform:uppercase;letter-spacing:.04em}
+.tbl td{padding:9px 12px;border-bottom:1px solid var(--gl-border);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr:hover td{background:var(--gl-bg-subtle)}
+.tbl-name{font-weight:500;color:var(--gl-txt)}
+.tbl-sub{font-size:11px;color:var(--gl-txt-3);font-family:var(--gl-mono);margin-top:1px}
+
+/* PIPELINE */
+.pipeline{display:flex;align-items:center;padding:16px;background:var(--gl-bg);border:1px solid var(--gl-border);border-radius:var(--gl-r-md);margin-bottom:16px;overflow-x:auto}
+.pl-stage{display:flex;flex-direction:column;align-items:center;flex-shrink:0}
+.pl-node{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;font-family:var(--gl-mono);border:2px solid;margin-bottom:6px}
+.pl-node.success{background:var(--gl-green-bg);border-color:var(--gl-green);color:var(--gl-green)}
+.pl-node.running{background:var(--gl-blue-bg);border-color:var(--gl-blue);color:var(--gl-blue);animation:pl-spin 1.6s linear infinite}
+@keyframes pl-spin{0%{box-shadow:0 0 0 0 rgba(31,117,203,.3)}50%{box-shadow:0 0 0 4px rgba(31,117,203,.1)}100%{box-shadow:0 0 0 0 rgba(31,117,203,.3)}}
+.pl-node.blocked{background:var(--gl-red-bg);border-color:var(--gl-red);color:var(--gl-red)}
+.pl-node.pending{background:var(--gl-neutral-50);border-color:var(--gl-border-strong);color:var(--gl-txt-3)}
+.pl-lbl{font-size:12px;color:var(--gl-txt-2);font-weight:500;text-align:center}
+.pl-sub{font-size:11px;color:var(--gl-txt-3);text-align:center;margin-top:1px}
+.pl-conn{flex:1;height:1px;background:var(--gl-border);margin:0 6px;margin-bottom:26px;min-width:16px;max-width:36px;flex-shrink:0}
+
+/* DIFF */
+.diff{background:#fbfafd;border:1px solid var(--gl-border);border-radius:var(--gl-r);padding:8px 12px;font-family:var(--gl-mono);font-size:12px;line-height:1.8;overflow-x:auto;margin-top:8px}
+.diff-del{background:#ffebe9;color:var(--gl-red);display:block;padding:0 4px;margin:0 -12px}
+.diff-add{background:#e6ffed;color:var(--gl-green);display:block;padding:0 4px;margin:0 -12px}
+.diff-ctx{color:var(--gl-txt-3)}
+
+/* COMMENTS */
+.comment{background:var(--gl-bg);border:1px solid var(--gl-border);border-radius:var(--gl-r-md);margin-bottom:8px;overflow:hidden;opacity:0;transform:translateY(5px);transition:opacity .3s,transform .3s}
+.comment.in{opacity:1;transform:translateY(0)}
+.comment-hd{padding:8px 14px;background:var(--gl-bg-subtle);border-bottom:1px solid var(--gl-border);display:flex;align-items:center;gap:9px;font-size:13px}
+.comment-av{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0}
+.comment-name{font-weight:600;color:var(--gl-txt)}
+.comment-role{color:var(--gl-txt-3);font-size:12px}
+.comment-time{margin-left:auto;font-size:12px;color:var(--gl-txt-3)}
+.comment-body{padding:10px 14px;font-size:13px;color:var(--gl-txt);line-height:1.6}
+.comment-body code{font-family:var(--gl-mono);font-size:11px;background:var(--gl-neutral-100);padding:1px 5px;border-radius:3px}
+.comment-body.critical{background:#fff5f5}
+.comment-body.highlight{background:var(--gl-purple-bg)}
+.typing{display:inline-flex;gap:3px}
+.td{width:5px;height:5px;border-radius:50%;background:var(--gl-border-strong);animation:td 1.2s infinite}
+.td:nth-child(2){animation-delay:.2s}.td:nth-child(3){animation-delay:.4s}
+@keyframes td{0%,80%,100%{transform:scale(.7);opacity:.3}40%{transform:scale(1);opacity:1}}
+
+/* INPUT */
+.inp{width:100%;padding:6px 10px;border:1px solid var(--gl-border-strong);border-radius:var(--gl-r);font-size:13px;font-family:var(--gl-font);color:var(--gl-txt);background:var(--gl-bg);outline:none}
+.inp:focus{border-color:var(--gl-purple);box-shadow:0 0 0 1px var(--gl-purple)}
+.inp::placeholder{color:var(--gl-txt-3)}
+
+/* LEDGER ENTRY */
+.le{background:var(--gl-bg);border:1px solid var(--gl-border);border-radius:var(--gl-r-md);margin-bottom:6px;overflow:hidden;opacity:0;transform:translateX(-5px);transition:opacity .3s,transform .3s}
+.le.in{opacity:1;transform:translateX(0)}
+.le-hd{display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer}
+.le-hd:hover{background:var(--gl-bg-subtle)}
+.le-num{font-family:var(--gl-mono);font-size:11px;color:var(--gl-txt-3);width:28px;flex-shrink:0}
+.le-ico{width:24px;height:24px;border-radius:var(--gl-r);display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.le-title{font-weight:500;color:var(--gl-txt);font-size:13px}
+.le-sub{font-size:11px;font-family:var(--gl-mono);color:var(--gl-txt-3);margin-top:1px}
+.le-right{display:flex;align-items:center;gap:8px;margin-left:auto}
+.le-time{font-size:11px;color:var(--gl-txt-3)}
+.le-chev{color:var(--gl-txt-3);font-size:11px;transition:transform .2s}
+.le-chev.open{transform:rotate(90deg)}
+.le-body{display:none;padding:0 14px 12px;border-top:1px solid var(--gl-border)}
+.le-body.open{display:block}
+
+/* ORACLE */
+.or-stat{background:var(--gl-bg);border:1px solid var(--gl-border);border-radius:var(--gl-r-md);padding:12px 16px;display:flex;align-items:center;gap:18px;margin-bottom:14px;flex-wrap:wrap}
+.or-stat-v{font-size:20px;font-weight:600;color:var(--gl-txt)}
+.or-stat-l{font-size:11px;color:var(--gl-txt-3);text-transform:uppercase;letter-spacing:.05em;margin-top:1px}
+.or-div{width:1px;height:26px;background:var(--gl-border)}
+.or-result{background:var(--gl-bg);border:1px solid var(--gl-border);border-radius:var(--gl-r-md);padding:12px 14px;margin-bottom:6px;cursor:pointer;opacity:0;transform:translateY(4px);transition:opacity .3s,transform .3s}
+.or-result.in{opacity:1;transform:translateY(0)}
+.or-result:hover{border-color:var(--gl-purple)}
+.or-path{font-family:var(--gl-mono);font-size:12px;color:var(--gl-link)}
+.or-score{font-family:var(--gl-mono);font-size:11px;color:var(--gl-txt-3);margin-left:auto}
+.or-sig{font-family:var(--gl-mono);font-size:12px;color:var(--gl-txt);margin:4px 0}
+.or-desc{font-size:13px;color:var(--gl-txt-2);line-height:1.5}
+
+/* ALERT */
+.alert{border-radius:var(--gl-r-md);padding:12px 14px;border:1px solid;margin-bottom:12px;display:none}
+.alert.show{display:block}
+.alert-danger{background:var(--gl-red-bg);border-color:var(--gl-red-bd)}
+.alert-title{font-size:14px;font-weight:600;color:var(--gl-red);margin-bottom:4px}
+.alert-body{font-size:13px;color:var(--gl-txt-2);line-height:1.5;margin-bottom:10px}
+
+/* VERDICT BANNER */
+.verdict{border-radius:var(--gl-r-md);padding:12px 16px;margin-bottom:12px;border:1px solid}
+.verdict-blocked{background:var(--gl-red-bg);border-color:var(--gl-red-bd)}
+.verdict-amber{background:var(--gl-amber-bg);border-color:var(--gl-amber-bd)}
+.verdict-title{font-size:15px;font-weight:700;margin-bottom:3px}
+.verdict-title-blocked{color:var(--gl-red)}
+.verdict-title-amber{color:var(--gl-amber)}
+.verdict-desc{font-size:13px;color:var(--gl-txt-2)}
+
+/* CONF LAYOUT */
+.conf-layout{display:grid;grid-template-columns:1fr 272px;gap:14px;height:calc(100vh - 200px)}
+.conf-chat{display:flex;flex-direction:column;border:1px solid var(--gl-border);border-radius:var(--gl-r-md);overflow:hidden;background:var(--gl-bg)}
+.conf-hd{padding:10px 16px;background:var(--gl-bg-subtle);border-bottom:1px solid var(--gl-border);display:flex;align-items:center;gap:10px}
+.conf-msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.conf-inp-bar{padding:10px 12px;border-top:1px solid var(--gl-border);display:flex;gap:8px}
+.conf-inp{flex:1;border:1px solid var(--gl-border-strong);border-radius:var(--gl-r);padding:6px 10px;font-size:13px;font-family:var(--gl-font);color:var(--gl-txt);outline:none;background:var(--gl-bg)}
+.conf-inp:focus{border-color:var(--gl-purple);box-shadow:0 0 0 1px var(--gl-purple)}
+.conf-inp::placeholder{color:var(--gl-txt-3)}
+
+/* SEARCH */
+.search-bar{display:flex;gap:8px;margin-bottom:12px}
+.search-inp{flex:1;max-width:400px;background:var(--gl-bg);border:1px solid var(--gl-border-strong);border-radius:var(--gl-r);padding:7px 12px;color:var(--gl-txt);font-size:14px;font-family:var(--gl-font);outline:none}
+.search-inp:focus{border-color:var(--gl-purple);box-shadow:0 0 0 1px var(--gl-purple)}
+.search-inp::placeholder{color:var(--gl-txt-3)}
+.agent-card-v{padding:5px 10px;border-radius:var(--gl-r);font-family:var(--gl-mono);font-size:11px;border:1px solid;display:flex;align-items:center;gap:6px;margin-top:6px}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+
+<!-- TOP NAV - exact GitLab style -->
+<nav class="nav">
+  <a class="nav-logo" href="#">
+    <svg viewBox="0 0 25 24" fill="none"><path d="M24.507 9.5l-.034-.09L21.082.562a.896.896 0 00-1.694.091l-2.29 7.01H7.825L5.535.653a.898.898 0 00-1.694-.09L.451 9.411.416 9.5a6.297 6.297 0 002.09 7.26l.012.01.03.022 5.16 3.867 2.56 1.935 1.554 1.176a1.051 1.051 0 001.268 0l1.555-1.176 2.56-1.935 5.197-3.89.014-.01A6.297 6.297 0 0024.507 9.5z" fill="#FC6D26"/></svg>
+    <span class="nav-logo-txt">GitLab</span>
+  </a>
+  <div class="nav-divider"></div>
+  <span class="nav-lnk">Projects</span>
+  <span class="nav-lnk">Groups</span>
+  <span class="nav-lnk">Explore</span>
+  <div class="nav-search"><input placeholder="Search GitLab" type="search"/></div>
+  <div class="nav-right">
+    <!-- plus icon -->
+    <button class="nav-icon-btn">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8.75 3.75a.75.75 0 00-1.5 0v3.5h-3.5a.75.75 0 000 1.5h3.5v3.5a.75.75 0 001.5 0v-3.5h3.5a.75.75 0 000-1.5h-3.5v-3.5z"/></svg>
+    </button>
+    <!-- bell -->
+    <button class="nav-icon-btn">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 16c.88 0 1.6-.72 1.6-1.6H6.4A1.6 1.6 0 008 16zm5.6-4.8V6.4a5.6 5.6 0 00-4-5.376V.4a1.6 1.6 0 10-3.2 0v.624A5.6 5.6 0 002.4 6.4v4.8L.8 12.8v.8h14.4v-.8l-1.6-1.6z"/></svg>
+    </button>
+    <div class="nav-avatar">SK</div>
+  </div>
+</nav>
+
+<div class="layout">
+
+<!-- SIDEBAR - GitLab Super Sidebar style -->
+<aside class="sidebar">
+  <div class="sb-ctx">
+    <div class="sb-ctx-type">Project</div>
+    <div class="sb-ctx-row">
+      <div class="sb-ctx-av">AC</div>
+      <span class="sb-ctx-name">agentcore</span>
+    </div>
+  </div>
+  <nav class="sb-nav">
+    <div class="sb-item" onclick="gv('overview')">
+      <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M8.25 2L1 8l1.4 1.14.85-.62V15h3.5v-5h2v5H12.25V8.52l.85.62L14.5 8 8.25 2zM8 3.7l4.5 3.56V13.5H11v-5H5v5H3.5V7.26L8 3.7z"/></svg>
+      Project overview
+    </div>
+    <div class="sb-section">Plan</div>
+    <div class="sb-item" onclick="gv('overview')">
+      <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M8 .5a7.5 7.5 0 110 15A7.5 7.5 0 018 .5zM8 2a6 6 0 100 12A6 6 0 008 2zm0 4.25a.75.75 0 01.75.75v3.25a.75.75 0 01-1.5 0V7A.75.75 0 018 6.25zm0-2.25a1 1 0 110-2 1 1 0 010 2z"/></svg>
+      Issues
+      <span class="sb-badge ok">8</span>
+    </div>
+    <div class="sb-item">
+      <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M5.5 1a.5.5 0 000 1H6v1H3a1 1 0 00-1 1v9a1 1 0 001 1h10a1 1 0 001-1V4a1 1 0 00-1-1h-3V2h.5a.5.5 0 000-1h-5zM7 2h2v1H7V2zm-4 3h10v8H3V5z"/></svg>
+      Milestones
+    </div>
+    <div class="sb-section">Build</div>
+    <div class="sb-item active" onclick="gv('overview')">
+      <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L1 5v6l7 4 7-4V5L8 1zm0 1.5l5.5 3.14V10.5L8 13.5l-5.5-3V5.64L8 2.5z"/><circle cx="8" cy="8" r="2"/></svg>
+      AgentCore
+    </div>
+    <div class="sb-item">
+      <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M10.5 2h-5A1.5 1.5 0 004 3.5v1A1.5 1.5 0 005.5 6h5A1.5 1.5 0 0012 4.5v-1A1.5 1.5 0 0010.5 2zm0 1.5v1h-5v-1h5zm-8 5.5h1V7h2v2h4V7h2v2h1V7a1 1 0 00-1-1H5a1 1 0 00-1 1v2zM5 13.5v-3h1.5v3H5zm4.5 0v-3H11v3H9.5z"/></svg>
+      Pipelines
+    </div>
+    <div class="sb-item">
+      <svg class="sb-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 4l-5 4 5 4 5-4-5-4z"/></svg>
+      Jobs
+    </div>
+    <div class="sb-section">Operate</div>
+    <div class="sb-item">
+      <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M8 2a4.8 4.8 0 00-4.8 4.8c0 3.6 4.8 9.2 4.8 9.2s4.8-5.6 4.8-9.2A4.8 4.8 0 008 2zm0 6.5a1.7 1.7 0 110-3.4 1.7 1.7 0 010 3.4z"/></svg>
+      Environments
+    </div>
+    <div class="sb-section">AgentCore</div>
+    <div class="sb-item" onclick="st('conductor')">
+      <svg class="sb-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h3l2-5 3 10 2-5h2"/></svg>
+      Conductor
+      <span class="sb-badge ok">live</span>
+    </div>
+    <div class="sb-item" onclick="st('conference')">
+      <svg class="sb-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 10c0 1.1-.9 2-2 2H5l-3 3V4c0-1.1.9-2 2-2h8c1.1 0 2 .9 2 2v6z"/></svg>
+      Conference Room
+      <span class="sb-badge err">2</span>
+    </div>
+    <div class="sb-item" onclick="st('ledger')">
+      <svg class="sb-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 2h8a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1z"/><path d="M6 6h4M6 9h4M6 12h2"/></svg>
+      Action Ledger
+    </div>
+    <div class="sb-item" onclick="st('oracle')">
+      <svg class="sb-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4"/><path d="M10.5 10.5l3 3"/></svg>
+      Repo Oracle
+    </div>
+  </nav>
+  <div class="sb-foot">
+    <div class="sb-sprint">
+      <div class="sb-sprint-lbl">Active sprint</div>
+      <div class="sb-sprint-name">feature/auth-redesign</div>
+      <div class="prog"><div class="prog-fill" style="width:40%"></div></div>
+      <div class="sb-sprint-pct">40% complete</div>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+  <div class="breadcrumb">
+    <a class="bc-link" href="#">gitlab-ai-hackathon</a>
+    <span class="bc-sep">/</span>
+    <a class="bc-link" href="#">agentcore</a>
+    <span class="bc-sep">/</span>
+    <span class="bc-cur" id="bc">AgentCore</span>
+  </div>
+  <div class="page-hd">
+    <div>
+      <div class="page-title" id="pg-title">AgentCore</div>
+      <div class="page-sub" id="pg-sub">Reliability infrastructure for GitLab Duo agents · Sprint #4 active</div>
+    </div>
+    <div class="page-actions">
+      <span class="badge badge-success"><span style="width:7px;height:7px;border-radius:50%;background:var(--gl-green);display:inline-block;margin-right:2px"></span>Sprint running</span>
+      <button class="btn btn-default btn-sm" onclick="st('ledger')">View Ledger</button>
+      <button class="btn btn-primary btn-sm" onclick="st('conductor')">Open Conductor</button>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs-row">
+    <div class="tab active" onclick="st('overview')">Overview</div>
+    <div class="tab" onclick="st('conductor')">Conductor <span class="tab-cnt">4</span></div>
+    <div class="tab" onclick="st('conference')">Conference Room <span class="tab-cnt">2</span></div>
+    <div class="tab" onclick="st('ledger')">Action Ledger <span class="tab-cnt">47</span></div>
+    <div class="tab" onclick="st('oracle')">Repo Oracle</div>
+  </div>
+
+  <div class="content">
+
+    <!-- OVERVIEW -->
+    <div class="view active" id="view-overview">
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-lbl">Checkpoints saved</div><div class="stat-val" style="color:var(--gl-purple)">47</div><div class="stat-delta pos">+12 this session</div></div>
+        <div class="stat-card"><div class="stat-lbl">Files indexed</div><div class="stat-val" style="color:var(--gl-teal)">284</div><div class="stat-delta pos">Oracle live · Vertex AI</div></div>
+        <div class="stat-card"><div class="stat-lbl">Bugs caught early</div><div class="stat-val" style="color:var(--gl-green)">6</div><div class="stat-delta pos">Before merge</div></div>
+        <div class="stat-card"><div class="stat-lbl">Reverts used</div><div class="stat-val" style="color:var(--gl-amber)">2</div><div class="stat-delta">~40 min saved each</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-hd"><span class="card-title">Active agents</span><span class="badge badge-success">4 running</span></div>
+          <table class="tbl">
+            <thead><tr><th>Agent</th><th>Model</th><th>Status</th><th>Current task</th></tr></thead>
+            <tbody>
+              <tr><td><div class="tbl-name">Manager Agent</div><div class="tbl-sub">conductor</div></td><td><span class="badge badge-primary">Sonnet 4.5</span></td><td><span class="badge badge-success">Running</span></td><td style="font-size:12px;color:var(--gl-txt-2)">40% checkpoint</td></tr>
+              <tr><td><div class="tbl-name">Coder Agent</div><div class="tbl-sub">implementation</div></td><td><span class="badge badge-info">Haiku 4.5</span></td><td><span class="badge badge-success">Running</span></td><td style="font-size:12px;color:var(--gl-txt-2)">auth/refresh.ts</td></tr>
+              <tr><td><div class="tbl-name">Reviewer Agent</div><div class="tbl-sub">quality</div></td><td><span class="badge badge-primary">Sonnet 4.5</span></td><td><span class="badge badge-success">Running</span></td><td style="font-size:12px;color:var(--gl-txt-2)">Reviewing 3 files</td></tr>
+              <tr><td><div class="tbl-name">Bug Scout</div><div class="tbl-sub">safety</div></td><td><span class="badge badge-warning">Opus 4.5</span></td><td><span class="badge badge-danger">Blocked</span></td><td style="font-size:12px;color:var(--gl-red)">BUG-1 · BUG-2</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-hd"><span class="card-title">Recent activity</span></div>
+          <table class="tbl">
+            <tbody>
+              <tr><td><span class="badge badge-danger">bug</span></td><td style="font-size:13px"><strong>Bug Scout</strong> — <code style="font-family:var(--gl-mono);font-size:11px;background:var(--gl-neutral-100);padding:1px 4px;border-radius:3px">auth/middleware.ts:42</code> missing import</td><td style="font-size:11px;color:var(--gl-txt-3);white-space:nowrap">2m ago</td></tr>
+              <tr><td><span class="badge badge-primary">conf</span></td><td style="font-size:13px">Manager called <strong>40% Conference Room</strong></td><td style="font-size:11px;color:var(--gl-txt-3);white-space:nowrap">4m ago</td></tr>
+              <tr><td><span class="badge badge-success">cp</span></td><td style="font-size:13px">Ledger #47 — <code style="font-family:var(--gl-mono);font-size:11px;background:var(--gl-neutral-100);padding:1px 4px;border-radius:3px">auth/refresh.ts</code> created</td><td style="font-size:11px;color:var(--gl-txt-3);white-space:nowrap">6m ago</td></tr>
+              <tr><td><span class="badge badge-teal">oracle</span></td><td style="font-size:13px">Oracle: <code style="font-family:var(--gl-mono);font-size:11px;background:var(--gl-neutral-100);padding:1px 4px;border-radius:3px">utils/session.ts</code> (0.94 similarity)</td><td style="font-size:11px;color:var(--gl-txt-3);white-space:nowrap">9m ago</td></tr>
+              <tr><td><span class="badge badge-warning">review</span></td><td style="font-size:13px">Reviewer flagged hardcoded token expiry</td><td style="font-size:11px;color:var(--gl-txt-3);white-space:nowrap">12m ago</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONDUCTOR -->
+    <div class="view" id="view-conductor">
+      <div class="pipeline">
+        <div class="pl-stage"><div class="pl-node success">✓</div><div class="pl-lbl">Planner</div><div class="pl-sub">8 tasks</div></div>
+        <div class="pl-conn"></div>
+        <div class="pl-stage"><div class="pl-node running">CO</div><div class="pl-lbl">Coder</div><div class="pl-sub">task 4/8</div></div>
+        <div class="pl-conn"></div>
+        <div class="pl-stage"><div class="pl-node running">RV</div><div class="pl-lbl">Reviewer</div><div class="pl-sub">reviewing</div></div>
+        <div class="pl-conn"></div>
+        <div class="pl-stage"><div class="pl-node blocked">BS</div><div class="pl-lbl">Bug Scout</div><div class="pl-sub">blocked</div></div>
+        <div class="pl-conn"></div>
+        <div class="pl-stage"><div class="pl-node pending">MR</div><div class="pl-lbl">Merge</div><div class="pl-sub">pending</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-hd"><span class="card-title">Sprint checkpoints</span><button class="btn btn-primary btn-sm" onclick="st('conference')">Open Conference Room</button></div>
+          <table class="tbl">
+            <thead><tr><th>Milestone</th><th>Verdict</th><th>Time</th><th></th></tr></thead>
+            <tbody>
+              <tr><td style="font-family:var(--gl-mono);font-size:12px">20%</td><td><span class="badge badge-warning">2 fixes required</span></td><td style="font-size:12px;color:var(--gl-txt-3)">18m ago</td><td><button class="btn btn-default btn-xs">View</button></td></tr>
+              <tr><td style="font-family:var(--gl-mono);font-size:12px">40%</td><td><span class="badge badge-danger">Blocked</span></td><td style="font-size:12px;color:var(--gl-txt-3)">4m ago</td><td><button class="btn btn-default btn-xs" onclick="st('conference')">View</button></td></tr>
+              <tr><td style="font-family:var(--gl-mono);font-size:12px">60%</td><td><span class="badge badge-neutral">Pending</span></td><td style="font-size:12px;color:var(--gl-txt-3)">—</td><td></td></tr>
+              <tr><td style="font-family:var(--gl-mono);font-size:12px">80%</td><td><span class="badge badge-neutral">Pending</span></td><td style="font-size:12px;color:var(--gl-txt-3)">—</td><td></td></tr>
+              <tr><td style="font-family:var(--gl-mono);font-size:12px">100%</td><td><span class="badge badge-neutral">Pending</span></td><td style="font-size:12px;color:var(--gl-txt-3)">—</td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-hd"><span class="card-title">Task queue</span><span class="badge badge-info">4 / 8 done</span></div>
+          <table class="tbl">
+            <thead><tr><th>Task</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td style="font-size:13px">JWT token generation</td><td><span class="badge badge-success">Done</span></td></tr>
+              <tr><td style="font-size:13px">Redis session store</td><td><span class="badge badge-success">Done</span></td></tr>
+              <tr><td style="font-size:13px">Login endpoint</td><td><span class="badge badge-success">Done</span></td></tr>
+              <tr><td style="font-size:13px">Refresh token logic</td><td><span class="badge badge-primary">Running</span></td></tr>
+              <tr><td style="font-size:13px;color:var(--gl-red)">Fix middleware import (BUG-1)</td><td><span class="badge badge-danger">Blocked</span></td></tr>
+              <tr><td style="font-size:13px;color:var(--gl-txt-3)">Password reset flow</td><td><span class="badge badge-neutral">Queued</span></td></tr>
+              <tr><td style="font-size:13px;color:var(--gl-txt-3)">2FA support</td><td><span class="badge badge-neutral">Queued</span></td></tr>
+              <tr><td style="font-size:13px;color:var(--gl-txt-3)">Rate limiting on /login</td><td><span class="badge badge-neutral">Queued</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONFERENCE ROOM -->
+    <div class="view" id="view-conference">
+      <div class="verdict verdict-blocked">
+        <div class="verdict-title verdict-title-blocked">Blocked at 40% — 2 runtime bugs confirmed by Bug Scout</div>
+        <div class="verdict-desc">Sprint paused. BUG-1 (missing import crashes auth routes) and BUG-2 (async session destroy sends ghost sessions) must be fixed before continuing to 60%.</div>
+      </div>
+      <div class="conf-layout">
+        <div class="conf-chat">
+          <div class="conf-hd">
+            <div style="width:26px;height:26px;border-radius:50%;background:var(--gl-purple-bg);color:var(--gl-purple);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0">MG</div>
+            <div>
+              <div style="font-size:13px;font-weight:600">40% Sprint Conference Room</div>
+              <div style="font-size:11px;color:var(--gl-txt-3)">4 agents · Claude Sonnet 4.5 + Opus 4.5 · feature/auth-redesign</div>
+            </div>
+            <span class="badge badge-danger" style="margin-left:auto">Blocked</span>
+          </div>
+          <div class="conf-msgs" id="conf-msgs"></div>
+          <div class="conf-inp-bar">
+            <input class="conf-inp" id="conf-inp" placeholder="Reply to the team or redirect the sprint…" onkeydown="if(event.key==='Enter')sendMsg()"/>
+            <button class="btn btn-primary btn-sm" onclick="sendMsg()">Comment</button>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px;overflow-y:auto">
+          <div class="card">
+            <div class="card-hd"><span class="card-title">Agent verdicts</span></div>
+            <div style="padding:10px 12px;display:flex;flex-direction:column;gap:8px">
+              <div style="border:1px solid var(--gl-border);border-radius:var(--gl-r-md);padding:10px 12px">
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+                  <div style="width:24px;height:24px;border-radius:50%;background:var(--gl-red-bg);color:var(--gl-red);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700">BS</div>
+                  <div><div style="font-size:13px;font-weight:600">Bug Scout</div><div style="font-size:11px;color:var(--gl-txt-3)">claude-opus-4.5</div></div>
+                </div>
+                <div class="agent-card-v" style="background:var(--gl-red-bg);border-color:var(--gl-red-bd);color:var(--gl-red)">BLOCK<span style="margin-left:auto;opacity:.7;font-size:10px">97%</span></div>
+              </div>
+              <div style="border:1px solid var(--gl-border);border-radius:var(--gl-r-md);padding:10px 12px">
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+                  <div style="width:24px;height:24px;border-radius:50%;background:var(--gl-blue-bg);color:var(--gl-blue);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700">RV</div>
+                  <div><div style="font-size:13px;font-weight:600">Reviewer</div><div style="font-size:11px;color:var(--gl-txt-3)">claude-sonnet-4.5</div></div>
+                </div>
+                <div class="agent-card-v" style="background:var(--gl-red-bg);border-color:var(--gl-red-bd);color:var(--gl-red)">BLOCK<span style="margin-left:auto;opacity:.7;font-size:10px">91%</span></div>
+              </div>
+              <div style="border:1px solid var(--gl-border);border-radius:var(--gl-r-md);padding:10px 12px">
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+                  <div style="width:24px;height:24px;border-radius:50%;background:var(--gl-teal-bg);color:var(--gl-teal);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700">CO</div>
+                  <div><div style="font-size:13px;font-weight:600">Coder</div><div style="font-size:11px;color:var(--gl-txt-3)">claude-haiku-4.5</div></div>
+                </div>
+                <div class="agent-card-v" style="background:var(--gl-amber-bg);border-color:var(--gl-amber-bd);color:var(--gl-amber)">PROCEED w/ fixes<span style="margin-left:auto;opacity:.7;font-size:10px">84%</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-hd"><span class="card-title">Opportunity detected</span></div>
+            <div class="card-body">
+              <div style="font-size:13px;color:var(--gl-txt-2);line-height:1.5;margin-bottom:10px">Rate limiting on <code style="font-family:var(--gl-mono);font-size:11px;background:var(--gl-neutral-100);padding:1px 5px;border-radius:3px">POST /login</code> — 3 lines of middleware now, expensive refactor later.</div>
+              <div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" style="flex:1;justify-content:center">Add to sprint</button><button class="btn btn-default btn-sm" style="flex:1;justify-content:center">Dismiss</button></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-body">
+              <button class="btn btn-danger btn-sm" style="width:100%;justify-content:center" onclick="st('ledger')">⟲ Revert to pre-sprint state</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEDGER -->
+    <div class="view" id="view-ledger">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+        <input class="search-inp" placeholder="Search checkpoints, files, agents…"/>
+        <button class="btn btn-default btn-sm">Filter by agent</button>
+        <button class="btn btn-default btn-sm">Filter by type</button>
+        <div style="margin-left:auto"><button class="btn btn-danger btn-sm" onclick="showRv()">⟲ Revert entire session</button></div>
+      </div>
+      <div class="alert alert-danger" id="rv-alert">
+        <div class="alert-title">Revert entire session?</div>
+        <div class="alert-body">This will undo all 47 checkpoints — close MR !24, restore 6 modified files to their pre-sprint state, and archive this session in the Ledger. This action cannot be undone.</div>
+        <div style="display:flex;gap:8px"><button class="btn btn-danger btn-sm" onclick="doRv()">Confirm full revert</button><button class="btn btn-default btn-sm" onclick="hideRv()">Cancel</button></div>
+      </div>
+      <div id="ledger-list"></div>
+    </div>
+
+    <!-- ORACLE -->
+    <div class="view" id="view-oracle">
+      <div class="or-stat">
+        <div><div class="or-stat-v" style="color:var(--gl-teal)">284</div><div class="or-stat-l">Files</div></div>
+        <div class="or-div"></div>
+        <div><div class="or-stat-v" style="color:var(--gl-purple)">1,847</div><div class="or-stat-l">Functions</div></div>
+        <div class="or-div"></div>
+        <div><div class="or-stat-v" style="color:var(--gl-blue)">412</div><div class="or-stat-l">Classes</div></div>
+        <div class="or-div"></div>
+        <div><div class="or-stat-v">6</div><div class="or-stat-l">Languages</div></div>
+        <div class="or-div"></div>
+        <div><div class="or-stat-v" style="color:var(--gl-green);font-size:14px">● Live</div><div class="or-stat-l">Status</div></div>
+        <div style="margin-left:auto;font-size:12px;color:var(--gl-txt-3)">Vertex AI text-embedding-004 · Firestore vector index · Last indexed: 2m ago</div>
+      </div>
+      <div class="search-bar">
+        <input class="search-inp" id="oq" value="existing session invalidation logic" style="max-width:400px"/>
+        <button class="btn btn-primary btn-sm" onclick="runO()">Search codebase</button>
+      </div>
+      <div id="or-res"></div>
+    </div>
+
+  </div>
+</main>
+</div>
+
+<script>
+const INFO={
+  overview:{title:'AgentCore',sub:'Reliability infrastructure for GitLab Duo agents · Sprint #4 active',bc:'AgentCore',ti:0},
+  conductor:{title:'Conductor',sub:'Orchestrating feature/auth-redesign · 4 agents · Sprint #4',bc:'Conductor',ti:1},
+  conference:{title:'Conference Room',sub:'40% checkpoint · Sprint #4 · feature/auth-redesign',bc:'Conference Room',ti:2},
+  ledger:{title:'Action Ledger',sub:'47 checkpoints · full revert available · session-123-42-20260325',bc:'Action Ledger',ti:3},
+  oracle:{title:'Repo Oracle',sub:'284 files indexed · Vertex AI embeddings · tree-sitter AST',bc:'Repo Oracle',ti:4},
+};
+const CONF=[
+  {av:'MG',avs:'background:var(--gl-purple-bg);color:var(--gl-purple)',n:'Manager Agent',r:'conductor',t:'4m ago',b:'We\'ve hit the <strong>40% checkpoint</strong> for <code>feature/auth-redesign</code>. Sprint paused. Coder — summarise what shipped.',c:'highlight'},
+  {av:'CO',avs:'background:var(--gl-teal-bg);color:var(--gl-teal)',n:'Coder Agent',r:'claude-haiku-4.5',t:'4m ago',b:'Completed: <strong>JWT token generation</strong>, <strong>Redis session store</strong>, <strong>login endpoint</strong>. Refresh logic is ~60% done. Changed: <code>auth/jwt.ts</code>, <code>auth/session.ts</code>, <code>routes/auth.ts</code>.',c:''},
+  {av:'RV',avs:'background:var(--gl-blue-bg);color:var(--gl-blue)',n:'Reviewer Agent',r:'claude-sonnet-4.5',t:'3m ago',b:'Two concerns in <code>auth/jwt.ts</code>: (1) expiry is hardcoded — use <code>process.env.TOKEN_EXPIRY</code>. (2) Refresh endpoint issues new tokens without validating existing — infinite token escalation risk.',c:''},
+  {av:'BS',avs:'background:var(--gl-red-bg);color:var(--gl-red)',n:'Bug Scout',r:'claude-opus-4.5 · 284 files scanned',t:'2m ago',b:'<strong>BUG-1 (Critical):</strong> <code>auth/middleware.ts:42</code> — imports <code>../utils/tokenVerify</code> which does not exist. Runtime crash on all authenticated routes.<br><br><strong>BUG-2 (High):</strong> <code>auth/session.ts:88</code> — <code>session.destroy()</code> is async but response is sent before <code>await</code>. Ghost sessions persist after logout.',c:'critical'},
+  {av:'MG',avs:'background:var(--gl-purple-bg);color:var(--gl-purple)',n:'Manager Agent',r:'conductor',t:'1m ago',b:'<strong>Verdict: BLOCKED.</strong> Two confirmed runtime bugs. Sprint paused until resolved. Opportunity detected: rate limiting on <code>POST /login</code> is 3 lines now — retrofit is expensive. Add to this sprint?',c:'highlight'},
+];
+const LED=[
+  {n:'#47',i:'✎',is:'background:var(--gl-teal-bg);color:var(--gl-teal)',ti:'File modified — auth/refresh.ts',su:'coder-agent · token validation before issuance',b:'badge-teal',bt:'edit',t:'2m ago',d:[{t:'ctx',l:'// auth/refresh.ts:34'},{t:'del',l:'- return generateToken(userId)'},{t:'add',l:'+ const existing = await verifyToken(currentToken)'},{t:'add',l:'+ if (!existing.valid) throw new UnauthorizedError()'},{t:'add',l:'+ return generateToken(userId)'}]},
+  {n:'#46',i:'⊞',is:'background:var(--gl-blue-bg);color:var(--gl-blue)',ti:'MR !24 created — Add JWT auth layer',su:'coder-agent · feature/auth-redesign → main',b:'badge-info',bt:'mr',t:'15m ago',d:[{t:'add',l:'+ title: "Add JWT auth layer"'},{t:'add',l:'+ source_branch: feature/auth-redesign'},{t:'add',l:'+ target_branch: main'}]},
+  {n:'#45',i:'✎',is:'background:var(--gl-teal-bg);color:var(--gl-teal)',ti:'File modified — auth/session.ts',su:'coder-agent · async session.destroy() fix',b:'badge-teal',bt:'edit',t:'18m ago',d:[{t:'ctx',l:'// auth/session.ts:88'},{t:'del',l:'- session.destroy()'},{t:'del',l:'- return res.status(200).json({ ok: true })'},{t:'add',l:'+ await session.destroy()'},{t:'add',l:'+ return res.status(200).json({ ok: true })'}]},
+  {n:'#40',i:'⎔',is:'background:var(--gl-purple-bg);color:var(--gl-purple)',ti:'Conference Room — 20% checkpoint',su:'manager-agent · verdict: amber · 2 fixes required',b:'badge-warning',bt:'conf',t:'22m ago',d:[{t:'ctx',l:'20% Conference Room · Sprint #4'},{t:'ctx',l:'Verdict: AMBER — 2 required fixes'},{t:'add',l:'+ reviewer: hardcoded expiry (HIGH)'},{t:'add',l:'+ coder: acknowledged'}]},
+];
+const ORA=[
+  {p:'utils/session.ts',l:'TypeScript',c:'utils',s:0.94,sig:'destroySession(sessionId: string): Promise<void>',d:'Destroys an active session. Calls redisClient.del() and clears the session cookie. Used in auth logout flow.',w:false,tags:['session','redis','auth']},
+  {p:'auth/middleware.ts',l:'TypeScript',c:'auth',s:0.87,sig:'validateSession(req, res, next): void',d:'Validates incoming session tokens. Reads from Redis, checks expiry. ⚠ Imports from non-existent path — BUG-1.',w:true,tags:['middleware','session','bug']},
+  {p:'utils/token.ts',l:'TypeScript',c:'utils',s:0.81,sig:'invalidateAllUserSessions(userId: string): Promise<number>',d:'Invalidates all sessions for a user. Returns count removed. For password change or account suspension.',w:false,tags:['token','session','security']},
+];
+let confDone=false,ledDone=false,oraDone=false;
+
+function gv(v){st(v);}
+function st(tab){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    const ts=['overview','conductor','conference','ledger','oracle'];
+    t.classList.toggle('active',ts[i]===tab);
+  });
+  document.querySelectorAll('.sb-item').forEach(el=>{
+    el.classList.remove('active');
+    const oc=el.getAttribute('onclick')||'';
+    if(oc.includes("'"+tab+"'")) el.classList.add('active');
+  });
+  const v=document.getElementById('view-'+tab);
+  if(v) v.classList.add('active');
+  const i=INFO[tab];
+  if(i){
+    document.getElementById('pg-title').textContent=i.title;
+    document.getElementById('pg-sub').textContent=i.sub;
+    document.getElementById('bc').textContent=i.bc;
+  }
+  if(tab==='conference'&&!confDone){loadConf();confDone=true;}
+  if(tab==='ledger'&&!ledDone){loadLed();ledDone=true;}
+  if(tab==='oracle'&&!oraDone){loadOra();oraDone=true;}
+}
+
+function loadConf(){
+  const w=document.getElementById('conf-msgs');
+  CONF.forEach((m,i)=>{
+    setTimeout(()=>{
+      const el=document.createElement('div');
+      el.className='comment';
+      el.innerHTML=`<div class="comment-hd"><div class="comment-av" style="${m.avs};font-size:10px;font-weight:700">${m.av}</div><span class="comment-name">${m.n}</span><span class="comment-role">${m.r}</span><span class="comment-time">${m.t}</span></div><div class="comment-body ${m.c}">${m.b}</div>`;
+      w.appendChild(el);
+      setTimeout(()=>el.classList.add('in'),20);
+      w.scrollTop=w.scrollHeight;
+    },i*380);
+  });
+}
+
+function sendMsg(){
+  const inp=document.getElementById('conf-inp');
+  const v=inp.value.trim(); if(!v) return;
+  const w=document.getElementById('conf-msgs');
+  const el=document.createElement('div');
+  el.className='comment in';
+  el.innerHTML=`<div class="comment-hd"><div class="comment-av" style="background:var(--gl-neutral-100);color:var(--gl-txt-2);font-size:10px;font-weight:700">You</div><span class="comment-name">You</span><span class="comment-role">user</span><span class="comment-time">just now</span></div><div class="comment-body">${v}</div>`;
+  w.appendChild(el);
+  inp.value='';
+  w.scrollTop=w.scrollHeight;
+  setTimeout(()=>{
+    const r=document.createElement('div');
+    r.className='comment in';
+    r.innerHTML=`<div class="comment-hd"><div class="comment-av" style="background:var(--gl-purple-bg);color:var(--gl-purple);font-size:10px;font-weight:700">MG</div><span class="comment-name">Manager Agent</span><span class="comment-role">conductor</span><span class="comment-time">just now</span></div><div class="comment-body highlight">Understood. Adding <strong>rate limiting</strong> to sprint tasks. Coder will resolve BUG-1 and BUG-2 first, then implement rate limiting on <code>POST /login</code> before continuing to 60%. Task queue updated.</div>`;
+    w.appendChild(r); w.scrollTop=w.scrollHeight;
+  },1800);
+}
+
+function loadLed(){
+  const w=document.getElementById('ledger-list');
+  LED.forEach((e,i)=>{
+    const el=document.createElement('div');
+    el.className='le';
+    el.innerHTML=`<div class="le-hd" onclick="tgLE(this)"><div class="le-num">${e.n}</div><div class="le-ico" style="${e.is}">${e.i}</div><div style="flex:1"><div class="le-title">${e.ti}</div><div class="le-sub">${e.su}</div></div><div class="le-right"><span class="badge ${e.b}">${e.bt}</span><span class="le-time">${e.t}</span><span class="le-chev">›</span></div></div><div class="le-body"><div style="display:flex;gap:8px;padding:10px 0 0"><button class="btn btn-danger btn-sm">⟲ Revert to ${e.n}</button><button class="btn btn-default btn-sm">View diff</button></div><div class="diff">${e.d.map(d=>`<span class="diff-${d.t}">${d.l}</span>`).join('\n')}</div></div>`;
+    w.appendChild(el);
+    setTimeout(()=>el.classList.add('in'),i*80);
+  });
+}
+
+function tgLE(hd){
+  const b=hd.nextElementSibling,c=hd.querySelector('.le-chev');
+  b.classList.toggle('open');c?.classList.toggle('open');
+}
+
+function showRv(){document.getElementById('rv-alert').classList.add('show');}
+function hideRv(){document.getElementById('rv-alert').classList.remove('show');}
+function doRv(){hideRv();alert('✅ Session reverted. 47 checkpoints undone. MR !24 closed. 6 files restored.');}
+
+function loadOra(){
+  const w=document.getElementById('or-res');
+  ORA.forEach((r,i)=>{
+    const el=document.createElement('div');
+    el.className='or-result';
+    el.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span class="or-path">${r.p}</span><span class="badge badge-teal" style="font-size:11px">${r.l}</span><span class="badge ${r.w?'badge-danger':'badge-neutral'}" style="font-size:11px">${r.c}</span><span class="or-score">similarity: ${r.s}</span></div><div class="or-sig">${r.sig}</div><div class="or-desc">${r.d}</div><div style="display:flex;gap:5px;margin-top:7px">${r.tags.map(t=>`<span class="badge badge-neutral" style="font-size:11px">${t}</span>`).join('')}</div>`;
+    w.appendChild(el);
+    setTimeout(()=>el.classList.add('in'),i*120);
+  });
+}
+
+function runO(){
+  const w=document.getElementById('or-res');
+  w.style.opacity='.4';setTimeout(()=>{w.style.opacity='1';},600);
+}
+</script>
+</body>
+</html>

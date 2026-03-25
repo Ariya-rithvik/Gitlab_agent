@@ -1,0 +1,100 @@
+## AgentCore — GitLab CI/CD Pipeline
+## Runs: tests, Oracle indexing on push, Conductor trigger
+## Auth: Google Cloud Workload Identity Federation (keyless — no JSON keys)
+
+stages:
+  - test
+  - index
+  - deploy
+
+variables:
+  GCP_PROJECT_ID:     "${GCP_PROJECT_ID}"
+  FIRESTORE_DATABASE: "agentcore"
+  VERTEX_LOCATION:    "us-central1"
+
+default:
+  image: python:3.11-slim
+  before_script:
+    - pip install -q -r requirements.txt
+
+## Workload Identity — keyless GCP auth
+.gcp_auth: &gcp_auth
+  id_tokens:
+    GCP_ID_TOKEN:
+      aud: "https://iam.googleapis.com/projects/${GCP_PROJECT_NUMBER}/locations/global/workloadIdentityPools/gitlab-pool/providers/gitlab-provider"
+  before_script:
+    - pip install -q -r requirements.txt google-cloud-firestore google-cloud-aiplatform google-auth vertexai
+    - |
+      cat > /tmp/cred_config.json << GCPCRED
+      {
+        "type": "external_account",
+        "audience": "//iam.googleapis.com/projects/${GCP_PROJECT_NUMBER}/locations/global/workloadIdentityPools/gitlab-pool/providers/gitlab-provider",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "token_url": "https://sts.googleapis.com/v1/token",
+        "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/agentcore-sa@${GCP_PROJECT_ID}.iam.gserviceaccount.com:generateAccessToken",
+        "credential_source": { "file": "/tmp/oidc_token", "format": { "type": "text" } }
+      }
+      GCPCRED
+      echo "${GCP_ID_TOKEN}" > /tmp/oidc_token
+      export GOOGLE_APPLICATION_CREDENTIALS=/tmp/cred_config.json
+
+## TESTS
+test:unit:
+  stage: test
+  script:
+    - pip install -q pytest pytest-cov
+    - pytest tests/ -v --cov=tools --cov-report=xml
+  coverage: '/TOTAL.*\s+(\d+%)$/'
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+
+test:lint:
+  stage: test
+  script:
+    - pip install -q ruff
+    - ruff check tools/ --select=E,F,W --ignore=E501
+
+## ORACLE — re-index on every push
+oracle:index:
+  stage: index
+  <<: *gcp_auth
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+  script:
+    - |
+      python - << 'PYEOF'
+      import sys, os
+      sys.path.insert(0, 'tools/oracle')
+      from oracle import index_repository
+      stats = index_repository(
+          project_id=int(os.environ['CI_PROJECT_ID']),
+          ref=os.environ.get('CI_COMMIT_SHA', 'HEAD'),
+          incremental=True,
+      )
+      print(f"Oracle: indexed={stats['indexed']} functions={stats['total_functions']} errors={stats['errors']}")
+      PYEOF
+
+## CONDUCTOR — runs when triggered by label webhook or pipeline API
+conductor:run:
+  stage: deploy
+  <<: *gcp_auth
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "api" && $AGENTCORE_ISSUE_IID != ""'
+  script:
+    - |
+      python tools/conductor/run.py \
+        --issue-iid "${AGENTCORE_ISSUE_IID}" \
+        --project-id "${CI_PROJECT_ID}"
+
+## LEDGER SERVER — webhook receiver for /revert comments
+ledger:server:
+  stage: deploy
+  <<: *gcp_auth
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "api" && $AGENTCORE_MODE == "ledger-server"'
+  script:
+    - pip install -q fastapi uvicorn python-gitlab
+    - uvicorn tools.ledger.server:app --host 0.0.0.0 --port 8080

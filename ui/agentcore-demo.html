@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>AgentCore Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Syne:wght@600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#08080e;--bg1:#0f0f18;--bg2:#161622;--bg3:#1e1e2e;--bg4:#26263a;
+  --border:#252535;--border2:#333348;
+  --txt:#ddddf5;--txt2:#8888aa;--txt3:#484868;
+  --purple:#7c6af7;--purple2:#a094f9;--purple-bg:rgba(124,106,247,.1);
+  --green:#2dd87a;--green-bg:rgba(45,216,122,.08);
+  --red:#f04060;--red-bg:rgba(240,64,96,.08);
+  --amber:#f5a020;--amber-bg:rgba(245,160,32,.08);
+  --teal:#00cca8;--teal-bg:rgba(0,204,168,.08);
+  --blue:#4a9eff;--blue-bg:rgba(74,158,255,.08);
+  --mono:'IBM Plex Mono',monospace;
+  --head:'Syne',sans-serif;
+  --body:'DM Sans',sans-serif;
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font-family:var(--body)}
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ── LAYOUT ── */
+#app{display:grid;grid-template-columns:260px 1fr;grid-template-rows:48px 1fr;height:100vh}
+#topbar{grid-column:1/-1;background:var(--bg1);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:12px}
+#sidebar{background:var(--bg1);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+#main{overflow:hidden;display:flex;flex-direction:column}
+
+/* ── TOPBAR ── */
+.tb-logo{display:flex;align-items:center;gap:8px}
+.tb-hex{width:24px;height:24px;background:var(--purple);clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);display:flex;align-items:center;justify-content:center}
+.tb-name{font-family:var(--head);font-size:14px;font-weight:700;letter-spacing:-.3px}
+.tb-ver{font-family:var(--mono);font-size:10px;color:var(--txt3);margin-left:2px}
+.tb-sep{width:1px;height:20px;background:var(--border2);margin:0 4px}
+.tb-tag{font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:3px;border:1px solid}
+.tb-gitlab{background:rgba(252,109,38,.1);color:#fc6d26;border-color:rgba(252,109,38,.3)}
+.tb-anthropic{background:var(--purple-bg);color:var(--purple2);border-color:rgba(124,106,247,.3)}
+.tb-gcp{background:var(--blue-bg);color:var(--blue);border-color:rgba(74,158,255,.3)}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(45,216,122,.4)}50%{opacity:.7;box-shadow:0 0 0 4px transparent}}
+.tb-live{font-size:11px;font-family:var(--mono);color:var(--green);display:flex;align-items:center;gap:5px}
+
+/* ── SIDEBAR ── */
+.sb-section{font-size:10px;font-family:var(--mono);color:var(--txt3);text-transform:uppercase;letter-spacing:.1em;padding:12px 14px 4px}
+.sb-item{display:flex;align-items:center;gap:8px;padding:7px 14px;cursor:pointer;font-size:12px;color:var(--txt2);border-left:2px solid transparent;transition:all .15s;user-select:none}
+.sb-item:hover{background:var(--bg2);color:var(--txt)}
+.sb-item.active{background:var(--purple-bg);color:var(--purple2);border-left-color:var(--purple)}
+.sb-item .ico{width:14px;height:14px;flex-shrink:0;opacity:.7}
+.sb-item.active .ico{opacity:1}
+.sb-badge{margin-left:auto;font-size:9px;font-family:var(--mono);padding:1px 5px;border-radius:3px}
+.sb-progress{margin:12px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:10px}
+.sp-lbl{font-size:10px;font-family:var(--mono);color:var(--txt3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px}
+.sp-name{font-size:12px;color:var(--txt);margin-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-bar{height:3px;background:var(--bg3);border-radius:2px;overflow:hidden}
+.sp-fill{height:100%;background:var(--purple);border-radius:2px;transition:width .8s ease}
+.sp-pct{font-size:11px;font-family:var(--mono);color:var(--purple2);margin-top:4px}
+
+/* ── SCENE CONTAINER ── */
+#scene{flex:1;overflow:hidden;position:relative}
+.scene-panel{position:absolute;inset:0;padding:20px;overflow-y:auto;display:none;opacity:0;transition:opacity .3s}
+.scene-panel.visible{display:block}
+.scene-panel.shown{opacity:1}
+
+/* ── DEMO CONTROLS ── */
+#controls{background:var(--bg1);border-top:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.ctrl-step{font-size:11px;font-family:var(--mono);color:var(--txt3)}
+.ctrl-btn{padding:7px 16px;border-radius:6px;border:1px solid;font-size:12px;font-family:var(--body);font-weight:500;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:6px}
+.ctrl-btn.primary{background:var(--purple);border-color:var(--purple);color:#fff}
+.ctrl-btn.primary:hover{background:var(--purple2);border-color:var(--purple2)}
+.ctrl-btn.secondary{background:transparent;border-color:var(--border2);color:var(--txt2)}
+.ctrl-btn.secondary:hover{background:var(--bg2);color:var(--txt)}
+.ctrl-btn:disabled{opacity:.4;cursor:not-allowed}
+.ctrl-progress{flex:1;height:3px;background:var(--bg3);border-radius:2px;overflow:hidden;margin:0 8px}
+.ctrl-fill{height:100%;background:var(--purple);border-radius:2px;transition:width .5s}
+.ctrl-label{font-size:11px;font-family:var(--mono);color:var(--txt2);min-width:180px}
+#auto-btn{margin-left:auto}
+
+/* ── TYPOGRAPHY ── */
+.scene-title{font-family:var(--head);font-size:20px;font-weight:700;letter-spacing:-.4px;margin-bottom:4px}
+.scene-sub{font-size:13px;color:var(--txt2);margin-bottom:20px;line-height:1.5}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;font-size:11px;font-family:var(--mono);border:1px solid}
+.badge.green{background:var(--green-bg);color:var(--green);border-color:rgba(45,216,122,.25)}
+.badge.red{background:var(--red-bg);color:var(--red);border-color:rgba(240,64,96,.25)}
+.badge.amber{background:var(--amber-bg);color:var(--amber);border-color:rgba(245,160,32,.25)}
+.badge.purple{background:var(--purple-bg);color:var(--purple2);border-color:rgba(124,106,247,.25)}
+.badge.teal{background:var(--teal-bg);color:var(--teal);border-color:rgba(0,204,168,.25)}
+.badge.blue{background:var(--blue-bg);color:var(--blue);border-color:rgba(74,158,255,.25)}
+.badge.gray{background:var(--bg3);color:var(--txt2);border-color:var(--border2)}
+
+/* ── CARDS ── */
+.card{background:var(--bg1);border:1px solid var(--border);border-radius:10px;padding:16px}
+.card-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.card-title{font-family:var(--head);font-size:13px;font-weight:600}
+.card-sub{font-size:11px;font-family:var(--mono);color:var(--txt3)}
+
+/* ── CHAT MESSAGES ── */
+.chat-wrap{display:flex;flex-direction:column;gap:12px}
+.msg{display:flex;gap:9px;align-items:flex-start;opacity:0;transform:translateY(8px);transition:opacity .4s,transform .4s}
+.msg.in{opacity:1;transform:translateY(0)}
+.av{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10px;font-family:var(--mono);font-weight:500;flex-shrink:0;margin-top:1px}
+.msg-body{flex:1}
+.msg-meta{display:flex;align-items:center;gap:7px;margin-bottom:3px}
+.msg-name{font-size:12px;font-weight:500}
+.msg-role{font-size:10px;font-family:var(--mono);color:var(--txt3)}
+.msg-time{font-size:10px;font-family:var(--mono);color:var(--txt3);margin-left:auto}
+.bubble{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:13px;color:var(--txt2);line-height:1.6}
+.bubble strong{color:var(--txt);font-weight:500}
+.bubble code{font-family:var(--mono);font-size:11px;background:var(--bg3);padding:1px 5px;border-radius:3px;color:var(--purple2)}
+.bubble.crit{border-color:rgba(240,64,96,.3);background:rgba(240,64,96,.05)}
+.bubble.hi{border-color:rgba(124,106,247,.3);background:var(--purple-bg)}
+.bubble.ok{border-color:rgba(45,216,122,.3);background:var(--green-bg)}
+
+/* ── FLOW NODES ── */
+.flow-row{display:flex;align-items:center;gap:0;padding:16px;overflow-x:auto;background:var(--bg1);border:1px solid var(--border);border-radius:10px;margin-bottom:16px}
+.fn{display:flex;flex-direction:column;align-items:center;flex-shrink:0}
+.fc{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-family:var(--mono);font-weight:500;border:2px solid;position:relative}
+.fc.done{background:var(--green-bg);border-color:rgba(45,216,122,.5);color:var(--green)}
+.fc.active{background:var(--purple-bg);border-color:var(--purple);color:var(--purple2)}
+.fc.active::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--purple);opacity:.3;animation:ring 2s infinite}
+@keyframes ring{0%,100%{opacity:.3;transform:scale(1)}50%{opacity:0;transform:scale(1.4)}}
+.fc.idle{background:var(--bg3);border-color:var(--border2);color:var(--txt3)}
+.fn-lbl{font-size:11px;font-family:var(--mono);color:var(--txt2);margin-top:6px;text-align:center}
+.fn-sub{font-size:10px;color:var(--txt3);text-align:center;margin-top:1px}
+.fa{color:var(--border2);font-size:16px;margin:0 12px;padding-bottom:24px}
+
+/* ── LEDGER ── */
+.le{background:var(--bg1);border:1px solid var(--border);border-radius:8px;margin-bottom:6px;overflow:hidden;opacity:0;transform:translateX(-8px);transition:opacity .3s,transform .3s}
+.le.in{opacity:1;transform:translateX(0)}
+.le-hd{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer}
+.le-hd:hover{background:var(--bg2)}
+.le-num{font-family:var(--mono);font-size:11px;color:var(--txt3);width:30px}
+.le-ico{width:26px;height:26px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.le-info{flex:1}
+.le-action{font-size:12px;font-weight:500;color:var(--txt)}
+.le-detail{font-size:10px;font-family:var(--mono);color:var(--txt3);margin-top:1px}
+.le-right{display:flex;align-items:center;gap:8px}
+.le-time{font-size:10px;font-family:var(--mono);color:var(--txt3)}
+.le-body{display:none;padding:0 14px 12px}
+.le-body.open{display:block}
+.diff{background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:8px 10px;font-family:var(--mono);font-size:11px;margin-top:6px;line-height:1.7}
+.del{color:var(--red)}.add{color:var(--green)}.ctx{color:var(--txt3)}
+.revert-banner{background:var(--red-bg);border:1px solid rgba(240,64,96,.3);border-radius:8px;padding:12px 14px;margin-bottom:10px;display:none}
+.revert-banner.show{display:block}
+
+/* ── ORACLE ── */
+.or-stat{background:var(--bg1);border:1px solid var(--border);border-radius:8px;padding:12px 16px;display:flex;align-items:center;gap:16px;margin-bottom:14px}
+.ors{text-align:center}
+.ors-val{font-family:var(--head);font-size:22px;font-weight:700}
+.ors-lbl{font-size:10px;font-family:var(--mono);color:var(--txt3);text-transform:uppercase;letter-spacing:.07em;margin-top:2px}
+.or-div{width:1px;height:30px;background:var(--border2)}
+.or-result{background:var(--bg1);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:6px;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s}
+.or-result.in{opacity:1;transform:translateY(0)}
+.or-result:hover{border-color:var(--purple);cursor:pointer}
+.or-path{font-family:var(--mono);font-size:11px;color:var(--purple2)}
+.or-score{font-family:var(--mono);font-size:10px;color:var(--txt3);margin-left:auto}
+.or-sig{font-family:var(--mono);font-size:12px;color:var(--txt);margin:5px 0}
+.or-desc{font-size:12px;color:var(--txt2);line-height:1.5}
+.search-bar{display:flex;gap:8px;margin-bottom:12px}
+.search-in{flex:1;background:var(--bg2);border:1px solid var(--border2);border-radius:6px;padding:8px 12px;color:var(--txt);font-size:13px;font-family:var(--body);outline:none}
+.search-in:focus{border-color:var(--purple);box-shadow:0 0 0 2px rgba(124,106,247,.12)}
+.search-in::placeholder{color:var(--txt3)}
+.search-btn{padding:8px 16px;background:var(--purple);border:none;border-radius:6px;color:#fff;font-size:12px;font-family:var(--body);font-weight:500;cursor:pointer}
+.search-btn:hover{background:var(--purple2)}
+
+/* ── VERDICT PANEL ── */
+.verdict-big{font-family:var(--head);font-size:28px;font-weight:800;letter-spacing:-.5px;margin-bottom:4px}
+.verdict-big.blocked{color:var(--red)}
+.verdict-big.amber{color:var(--amber)}
+.verdict-big.green{color:var(--green)}
+
+/* ── STAT CARDS ── */
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.stat-c{background:var(--bg1);border:1px solid var(--border);border-radius:8px;padding:12px 14px}
+.stat-lbl{font-size:10px;font-family:var(--mono);color:var(--txt3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px}
+.stat-val{font-family:var(--head);font-size:24px;font-weight:700;line-height:1;margin-bottom:4px}
+.stat-d{font-size:11px;font-family:var(--mono)}
+.stat-d.up{color:var(--green)}.stat-d.warn{color:var(--amber)}
+
+/* ── TYPING ── */
+.typing{display:inline-flex;gap:3px;padding:2px 0}
+.td{width:5px;height:5px;border-radius:50%;background:var(--txt3);animation:tblink 1.2s infinite}
+.td:nth-child(2){animation-delay:.2s}.td:nth-child(3){animation-delay:.4s}
+@keyframes tblink{0%,80%,100%{opacity:.2;transform:scale(.7)}40%{opacity:1;transform:scale(1)}}
+
+/* ── ANIMATIONS ── */
+@keyframes slideIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.slide-in{animation:slideIn .35s ease forwards}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div class="tb-logo">
+    <div class="tb-hex"></div>
+    <span class="tb-name">AgentCore</span>
+    <span class="tb-ver">v1.0</span>
+  </div>
+  <div class="tb-sep"></div>
+  <span class="tb-tag tb-gitlab">GitLab Duo</span>
+  <span class="tb-tag tb-anthropic">Anthropic Claude</span>
+  <span class="tb-tag tb-gcp">Google Cloud</span>
+  <div class="tb-right">
+    <div class="tb-live"><div class="live-dot"></div>Demo running</div>
+  </div>
+</div>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div class="sb-section">Navigation</div>
+  <div class="sb-item active" onclick="goScene(0)">
+    <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
+    Overview
+  </div>
+  <div class="sb-item" onclick="goScene(1)">
+    <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h3l2-5 3 10 2-5h2"/></svg>
+    Conductor Sprint
+    <span class="sb-badge badge purple">live</span>
+  </div>
+  <div class="sb-item" onclick="goScene(2)">
+    <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4"/><path d="M10.5 10.5l3 3"/></svg>
+    Repo Oracle
+  </div>
+  <div class="sb-item" onclick="goScene(3)">
+    <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 10c0 1.1-.9 2-2 2H5l-3 3V4c0-1.1.9-2 2-2h8c1.1 0 2 .9 2 2v6z"/></svg>
+    Conference Room
+    <span class="sb-badge badge red">blocked</span>
+  </div>
+  <div class="sb-item" onclick="goScene(4)">
+    <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 2h8a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1z"/><path d="M6 6h4M6 9h4M6 12h2"/></svg>
+    Action Ledger
+  </div>
+  <div class="sb-item" onclick="goScene(5)">
+    <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h12M8 2l6 6-6 6"/></svg>
+    Revert Demo
+  </div>
+
+  <div class="sb-progress">
+    <div class="sp-lbl">Active Sprint</div>
+    <div class="sp-name">feature/auth-redesign</div>
+    <div class="sp-bar"><div class="sp-fill" id="sb-fill" style="width:40%"></div></div>
+    <div class="sp-pct" id="sb-pct">40% complete</div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+  <div id="scene">
+
+    <!-- ── SCENE 0: OVERVIEW ── -->
+    <div class="scene-panel" id="s0">
+      <div class="scene-title">What is AgentCore?</div>
+      <div class="scene-sub">The reliability infrastructure layer for GitLab Duo agents.<br>Three problems nobody else is solving — one system.</div>
+      <div class="stat-grid">
+        <div class="stat-c"><div class="stat-lbl">Checkpoints saved</div><div class="stat-val" style="color:var(--purple)">47</div><div class="stat-d up">this sprint</div></div>
+        <div class="stat-c"><div class="stat-lbl">Files indexed</div><div class="stat-val" style="color:var(--teal)">284</div><div class="stat-d up">Oracle live</div></div>
+        <div class="stat-c"><div class="stat-lbl">Bugs caught early</div><div class="stat-val" style="color:var(--green)">6</div><div class="stat-d up">before merge</div></div>
+        <div class="stat-c"><div class="stat-lbl">Reverts used</div><div class="stat-val" style="color:var(--amber)">2</div><div class="stat-d warn">saved ~40 min</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-hd"><div class="card-title">Problem 1 — No undo</div><span class="badge red">solved</span></div>
+          <div style="font-size:13px;color:var(--txt2);line-height:1.6">AI agent rewrites the wrong file, creates a bad MR, breaks a config — and there is <strong style="color:var(--txt)">no revert</strong>. You dig through git history manually.<br><br><strong style="color:var(--green)">AgentCore fix:</strong> Action Ledger checkpoints every action. One command rolls back everything.</div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><div class="card-title">Problem 2 — Agents are blind</div><span class="badge red">solved</span></div>
+          <div style="font-size:13px;color:var(--txt2);line-height:1.6">Agents only read README. They miss 95% of the codebase and <strong style="color:var(--txt)">duplicate code that already exists</strong>.<br><br><strong style="color:var(--green)">AgentCore fix:</strong> Repo Oracle indexes every function, class, and import. Agents query before writing.</div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><div class="card-title">Problem 3 — No team coordination</div><span class="badge red">solved</span></div>
+          <div style="font-size:13px;color:var(--txt2);line-height:1.6">Multiple agents work in isolation. Each starts from zero. <strong style="color:var(--txt)">Bugs compound silently</strong> until they're catastrophic.<br><br><strong style="color:var(--green)">AgentCore fix:</strong> Conductor + Conference Room — agents share state and deliberate at milestones.</div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><div class="card-title">Tech stack</div><span class="badge purple">all integrated</span></div>
+          <div style="font-size:13px;color:var(--txt2);line-height:1.7">
+            <span class="badge gitlab" style="background:rgba(252,109,38,.1);color:#fc6d26;border-color:rgba(252,109,38,.3)">GitLab Duo</span> Custom agents + flows<br>
+            <span class="badge purple" style="margin-top:4px;display:inline-flex">Anthropic Claude</span> Haiku · Sonnet · Opus per role<br>
+            <span class="badge blue" style="margin-top:4px;display:inline-flex">Google Cloud</span> Firestore · Vertex AI · Cloud Run · WIF
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SCENE 1: CONDUCTOR ── -->
+    <div class="scene-panel" id="s1">
+      <div class="scene-title">Conductor Sprint</div>
+      <div class="scene-sub">GitLab issue #42 — "Add JWT auth layer". Label <code style="font-family:var(--mono);background:var(--bg3);padding:1px 6px;border-radius:3px;font-size:12px">agentcore::run</code> added → sprint starts automatically.</div>
+      <div class="flow-row" id="flow-row">
+        <div class="fn"><div class="fc done" id="fc0">✓</div><div class="fn-lbl">Planner</div><div class="fn-sub" id="fs0">8 tasks</div></div>
+        <div class="fa">→</div>
+        <div class="fn"><div class="fc active" id="fc1">CO</div><div class="fn-lbl">Coder</div><div class="fn-sub" id="fs1">task 4/8</div></div>
+        <div class="fa">→</div>
+        <div class="fn"><div class="fc active" id="fc2">RV</div><div class="fn-lbl">Reviewer</div><div class="fn-sub" id="fs2">reviewing</div></div>
+        <div class="fa">→</div>
+        <div class="fn"><div class="fc idle" id="fc3">BS</div><div class="fn-lbl">Bug Scout</div><div class="fn-sub" id="fs3">waiting</div></div>
+        <div class="fa">→</div>
+        <div class="fn"><div class="fc idle" id="fc4">MG</div><div class="fn-lbl">Manager</div><div class="fn-sub" id="fs4">40% conf.</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-hd"><div class="card-title">Task queue</div><span class="badge purple">4/8 done</span></div>
+          <div id="task-list" style="display:flex;flex-direction:column;gap:5px">
+            <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)"><span class="badge green">done</span><span style="font-size:12px">JWT token generation</span></div>
+            <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)"><span class="badge green">done</span><span style="font-size:12px">Redis session store</span></div>
+            <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)"><span class="badge green">done</span><span style="font-size:12px">Login endpoint</span></div>
+            <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)"><span class="badge purple">active</span><span style="font-size:12px">Refresh token logic</span></div>
+            <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)"><span class="badge gray">queued</span><span style="font-size:12px;color:var(--txt3)">Password reset flow</span></div>
+            <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)"><span class="badge gray">queued</span><span style="font-size:12px;color:var(--txt3)">2FA support</span></div>
+            <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)"><span class="badge gray">queued</span><span style="font-size:12px;color:var(--txt3)">Rate limiting</span></div>
+            <div style="display:flex;align-items:center;gap:8px;padding:5px 0"><span class="badge gray">queued</span><span style="font-size:12px;color:var(--txt3)">Session cleanup job</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><div class="card-title">Live agent log</div><span class="badge teal">streaming</span></div>
+          <div id="agent-log" style="font-family:var(--mono);font-size:11px;color:var(--txt2);line-height:2;max-height:220px;overflow-y:auto"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SCENE 2: ORACLE ── -->
+    <div class="scene-panel" id="s2">
+      <div class="scene-title">Repo Oracle</div>
+      <div class="scene-sub">Full semantic index of the codebase. Agents query before writing — so they reuse what exists instead of duplicating.</div>
+      <div class="or-stat">
+        <div class="ors"><div class="ors-val" style="color:var(--teal)">284</div><div class="ors-lbl">Files</div></div>
+        <div class="or-div"></div>
+        <div class="ors"><div class="ors-val" style="color:var(--purple2)">1,847</div><div class="ors-lbl">Functions</div></div>
+        <div class="or-div"></div>
+        <div class="ors"><div class="ors-val" style="color:var(--blue)">412</div><div class="ors-lbl">Classes</div></div>
+        <div class="or-div"></div>
+        <div class="ors"><div class="ors-val" style="color:var(--amber)">6</div><div class="ors-lbl">Languages</div></div>
+        <div class="or-div"></div>
+        <div class="ors"><div class="ors-val" style="color:var(--green);font-size:16px">live</div><div class="ors-lbl">Status</div></div>
+        <div style="margin-left:auto;font-size:11px;font-family:var(--mono);color:var(--txt3)">Vertex AI text-embedding-004 · Firestore vector search</div>
+      </div>
+      <div class="search-bar">
+        <input class="search-in" id="oracle-q" value="existing session invalidation logic" placeholder="Ask anything about the codebase…"/>
+        <button class="search-btn" onclick="runOracleSearch()">Search</button>
+      </div>
+      <div id="oracle-res"></div>
+    </div>
+
+    <!-- ── SCENE 3: CONFERENCE ROOM ── -->
+    <div class="scene-panel" id="s3">
+      <div class="scene-title">Conference Room — 40% Checkpoint</div>
+      <div class="scene-sub">Agents pause, deliberate, and produce a verdict before continuing. Bug Scout arrives with receipts — file paths and line numbers, not opinions.</div>
+      <div class="grid2" style="height:calc(100vh - 200px)">
+        <div style="display:flex;flex-direction:column;background:var(--bg1);border:1px solid var(--border);border-radius:10px;overflow:hidden">
+          <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px">
+            <div class="fc active" style="width:30px;height:30px;font-size:10px">MG</div>
+            <div><div style="font-family:var(--head);font-size:13px;font-weight:600">40% Sprint Review</div><div style="font-size:10px;font-family:var(--mono);color:var(--txt3)">4 agents · Claude Sonnet 4.5 + Opus 4.5</div></div>
+            <span class="badge red" style="margin-left:auto">Blocked</span>
+          </div>
+          <div id="conf-msgs" style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px"></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;overflow-y:auto">
+          <div class="card">
+            <div style="font-size:10px;font-family:var(--mono);color:var(--txt3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">Verdict</div>
+            <div class="verdict-big blocked" id="conf-verdict">Blocked</div>
+            <div style="font-size:12px;color:var(--txt2);margin-bottom:10px" id="conf-reason">2 runtime bugs must be fixed before continuing.</div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <button class="ctrl-btn secondary" style="justify-content:center;width:100%;font-size:11px" onclick="goScene(4)">View in Ledger →</button>
+              <button class="ctrl-btn primary" style="justify-content:center;width:100%;font-size:11px" onclick="goScene(5)">Demo Revert →</button>
+            </div>
+          </div>
+          <div class="card" id="agent-verdicts"></div>
+          <div class="card">
+            <div style="font-size:10px;font-family:var(--mono);color:var(--txt3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">Opportunity detected</div>
+            <div style="font-size:12px;color:var(--txt2);line-height:1.5;margin-bottom:8px">Rate limiting on <code style="font-family:var(--mono);font-size:10px;background:var(--bg3);padding:1px 4px;border-radius:3px">POST /login</code> — 3 lines now, major refactor later.</div>
+            <div style="display:flex;gap:6px"><button class="ctrl-btn primary" style="flex:1;justify-content:center;font-size:11px">Add to sprint</button><button class="ctrl-btn secondary" style="flex:1;justify-content:center;font-size:11px">Skip</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SCENE 4: LEDGER ── -->
+    <div class="scene-panel" id="s4">
+      <div class="scene-title">Action Ledger</div>
+      <div class="scene-sub">Every agent action is a reversible checkpoint. Click any entry to see the diff. Revert with one command.</div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;padding:10px 14px;background:var(--bg1);border:1px solid var(--border);border-radius:8px">
+        <input class="search-in" style="flex:1;padding:6px 10px;font-size:12px" placeholder="Search checkpoints, files, agents…"/>
+        <button class="ctrl-btn secondary" style="font-size:11px">Filter</button>
+        <button class="ctrl-btn" style="background:var(--red-bg);border-color:rgba(240,64,96,.3);color:var(--red);font-size:11px" onclick="showRevert()">⟲ Revert session</button>
+      </div>
+      <div class="revert-banner" id="rv-banner">
+        <div style="font-family:var(--head);font-size:13px;font-weight:600;color:var(--red);margin-bottom:4px">Revert entire session?</div>
+        <div style="font-size:12px;color:var(--txt2);margin-bottom:10px">This undoes all 47 checkpoints — closes MR !24, restores 6 files, archives session in Ledger.</div>
+        <div style="display:flex;gap:8px"><button class="ctrl-btn" style="background:var(--red-bg);border-color:rgba(240,64,96,.3);color:var(--red);font-size:11px" onclick="doRevert()">Confirm revert</button><button class="ctrl-btn secondary" style="font-size:11px" onclick="hideRevert()">Cancel</button></div>
+      </div>
+      <div id="ledger-entries"></div>
+    </div>
+
+    <!-- ── SCENE 5: REVERT DEMO ── -->
+    <div class="scene-panel" id="s5">
+      <div class="scene-title">Revert in Action</div>
+      <div class="scene-sub">Watch AgentCore undo everything an agent did — in real time.</div>
+      <div id="revert-demo-wrap">
+        <div class="card" style="margin-bottom:14px">
+          <div class="card-hd"><div class="card-title">Scenario: Agent broke the middleware</div><span class="badge red">bug introduced</span></div>
+          <div style="font-size:13px;color:var(--txt2);line-height:1.6">The Coder agent renamed <code style="font-family:var(--mono);font-size:11px;background:var(--bg3);padding:1px 5px;border-radius:3px">utils/tokenVerify.ts</code> while also updating <code style="font-family:var(--mono);font-size:11px;background:var(--bg3);padding:1px 5px;border-radius:3px">auth/middleware.ts</code> to import from the old path. Bug Scout caught it at the 40% checkpoint. Now watch the revert.</div>
+        </div>
+        <div class="card" style="margin-bottom:14px">
+          <div style="font-family:var(--mono);font-size:11px;color:var(--txt3);margin-bottom:8px">COMMAND</div>
+          <div style="font-family:var(--mono);font-size:13px;color:var(--green);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:10px 12px">&gt; /agentcore revert session-123-42-20260325</div>
+        </div>
+        <div id="revert-steps" style="display:flex;flex-direction:column;gap:6px"></div>
+        <div id="revert-result" style="display:none;margin-top:12px">
+          <div class="card" style="border-color:rgba(45,216,122,.3);background:var(--green-bg)">
+            <div style="font-family:var(--head);font-size:16px;font-weight:700;color:var(--green);margin-bottom:4px">✓ Session fully reverted</div>
+            <div style="font-size:13px;color:var(--txt2);line-height:1.6">47 checkpoints undone. MR !24 closed. 6 files restored to pre-sprint state. Total time: <strong style="color:var(--txt)">3.2 seconds</strong>.<br>Without AgentCore, this would take ~40 minutes of manual git archaeology.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /scene -->
+
+  <!-- CONTROLS -->
+  <div id="controls">
+    <span class="ctrl-step" id="step-lbl">Step 1 of 6</span>
+    <div class="ctrl-progress"><div class="ctrl-fill" id="ctrl-fill" style="width:16.6%"></div></div>
+    <span class="ctrl-label" id="ctrl-label">Overview — what AgentCore solves</span>
+    <button class="ctrl-btn secondary" id="prev-btn" onclick="prevScene()" disabled>← Prev</button>
+    <button class="ctrl-btn primary" id="next-btn" onclick="nextScene()">Next →</button>
+    <button class="ctrl-btn secondary" id="auto-btn" onclick="toggleAuto()">▶ Auto-play</button>
+  </div>
+</div><!-- /main -->
+</div><!-- /app -->
+
+<script>
+const SCENES = [
+  { id:'s0', nav:0, label:'Overview — what AgentCore solves' },
+  { id:'s1', nav:1, label:'Conductor — orchestrating the sprint' },
+  { id:'s2', nav:2, label:'Repo Oracle — full codebase awareness' },
+  { id:'s3', nav:3, label:'Conference Room — agents deliberate' },
+  { id:'s4', nav:4, label:'Action Ledger — every change logged' },
+  { id:'s5', nav:5, label:'Revert Demo — undo everything in 3s' },
+];
+let cur = 0, autoPlay = null;
+
+// Oracle results data
+const ORACLE_RESULTS = [
+  { path:'utils/session.ts', lang:'TypeScript', cat:'utils', sim:0.94, sig:'destroySession(sessionId: string): Promise<void>', desc:'Destroys an active session by ID. Calls redisClient.del() and clears the session cookie. Used in the auth logout flow.', tags:['session','redis','auth'] },
+  { path:'auth/middleware.ts', lang:'TypeScript', cat:'auth', sim:0.87, sig:'validateSession(req: Request, res: Response, next: NextFunction): void', desc:'Middleware that validates incoming session tokens. Reads from Redis, checks expiry. ⚠ Currently imports from a non-existent path — BUG-1.', tags:['middleware','session','bug'], warn:true },
+  { path:'utils/token.ts', lang:'TypeScript', cat:'utils', sim:0.81, sig:'invalidateAllUserSessions(userId: string): Promise<number>', desc:'Invalidates all active sessions for a user ID. Returns count removed. Useful for password change or account suspension.', tags:['token','session','security'] },
+];
+
+// Conference messages
+const CONF_MSGS = [
+  { av:'MG', avStyle:'background:var(--purple-bg);color:var(--purple2)', name:'Manager Agent', role:'conductor', time:'4m ago', text:'We've hit the <strong>40% checkpoint</strong> for <code>feature/auth-redesign</code>. Pausing sprint. Coder — summarise what shipped.', cls:'hi' },
+  { av:'CO', avStyle:'background:var(--teal-bg);color:var(--teal)', name:'Coder Agent', role:'claude-haiku-4.5', time:'4m ago', text:'Completed: <strong>JWT token generation</strong>, <strong>Redis session store</strong>, and the <strong>login endpoint</strong>. Refresh token logic is in progress — ~60% done. Changed files: <code>auth/jwt.ts</code>, <code>auth/session.ts</code>, <code>routes/auth.ts</code>.', cls:'' },
+  { av:'RV', avStyle:'background:var(--blue-bg);color:var(--blue)', name:'Reviewer Agent', role:'claude-sonnet-4.5', time:'3m ago', text:'Two concerns in <code>auth/jwt.ts</code>: (1) token expiry is hardcoded — should be <code>process.env.TOKEN_EXPIRY</code>. (2) Refresh endpoint issues a new token without validating the existing one. That\'s an infinite token escalation risk.', cls:'' },
+  { av:'BS', avStyle:'background:var(--red-bg);color:var(--red)', name:'Bug Scout', role:'claude-opus-4.5 · full scan', time:'2m ago', text:'Scanned <strong>284 files</strong>. Two confirmed bugs:<br><br><strong>BUG-1 (Critical):</strong> <code>auth/middleware.ts:42</code> — imports from <code>../utils/tokenVerify</code> which does not exist. Will crash at runtime on any authenticated route.<br><br><strong>BUG-2 (High):</strong> <code>auth/session.ts:88</code> — <code>session.destroy()</code> is async but response is sent before <code>await</code>. Ghost sessions persist after logout.', cls:'crit' },
+  { av:'MG', avStyle:'background:var(--purple-bg);color:var(--purple2)', name:'Manager Agent', role:'conductor', time:'1m ago', text:'<strong>Verdict: BLOCKED.</strong> Two runtime bugs confirmed. Sprint paused until resolved. I\'m also surfacing an opportunity: rate limiting on <code>POST /login</code> is 3 lines now — expensive to retrofit later.', cls:'hi' },
+];
+
+const AGENT_VERDICTS = [
+  { av:'BS', avStyle:'background:var(--red-bg);color:var(--red)', name:'Bug Scout', role:'claude-opus-4.5', verdict:'BLOCK', conf:97, vStyle:'background:var(--red-bg);border-color:rgba(240,64,96,.25);color:var(--red)' },
+  { av:'RV', avStyle:'background:var(--blue-bg);color:var(--blue)', name:'Reviewer', role:'claude-sonnet-4.5', verdict:'BLOCK', conf:91, vStyle:'background:var(--red-bg);border-color:rgba(240,64,96,.25);color:var(--red)' },
+  { av:'CO', avStyle:'background:var(--teal-bg);color:var(--teal)', name:'Coder', role:'claude-haiku-4.5', verdict:'PROCEED w/ fixes', conf:84, vStyle:'background:var(--amber-bg);border-color:rgba(245,160,32,.25);color:var(--amber)' },
+];
+
+const LEDGER_ENTRIES = [
+  { num:'#47', ico:'✎', icoStyle:'background:var(--teal-bg);color:var(--teal)', action:'File modified · auth/refresh.ts', detail:'coder-agent · Add token validation before issuing new token', badge:'teal', badgeTxt:'edit', time:'2m ago',
+    diff:[{t:'ctx',l:'// auth/refresh.ts:34'},{t:'del',l:'- return generateToken(userId)'},{t:'add',l:'+ const existing = await verifyToken(currentToken)'},{t:'add',l:'+ if (!existing.valid) throw new UnauthorizedError()'},{t:'add',l:'+ return generateToken(userId)'}] },
+  { num:'#46', ico:'⊞', icoStyle:'background:var(--blue-bg);color:var(--blue)', action:'MR created · !24 — Add JWT auth layer', detail:'coder-agent · GitLab API · source: feature/auth-redesign', badge:'blue', badgeTxt:'mr', time:'15m ago',
+    diff:[{t:'ctx',l:'MR !24 created'},{t:'add',l:'+ title: "Add JWT auth layer"'},{t:'add',l:'+ source_branch: feature/auth-redesign'},{t:'add',l:'+ target_branch: main'}] },
+  { num:'#45', ico:'✎', icoStyle:'background:var(--teal-bg);color:var(--teal)', action:'File modified · auth/session.ts', detail:'coder-agent · Fix async session.destroy() call', badge:'teal', badgeTxt:'edit', time:'18m ago',
+    diff:[{t:'ctx',l:'// auth/session.ts:88'},{t:'del',l:'- session.destroy()'},{t:'del',l:'- res.clearCookie("sid")'},{t:'add',l:'+ await session.destroy()'},{t:'add',l:'+ res.clearCookie("sid")'}] },
+  { num:'#40', ico:'⎔', icoStyle:'background:var(--purple-bg);color:var(--purple2)', action:'Conference Room · 20% checkpoint', detail:'manager-agent · verdict: amber · 2 fixes required', badge:'purple', badgeTxt:'conf', time:'22m ago',
+    diff:[{t:'ctx',l:'20% Conference Room · Sprint #4'},{t:'ctx',l:'Verdict: AMBER — continue with 2 required fixes'},{t:'add',l:'+ reviewer: hardcoded expiry (HIGH)'},{t:'add',l:'+ coder: acknowledged, will fix'}] },
+];
+
+const REVERT_STEPS = [
+  { icon:'🔍', text:'Reading session session-123-42-20260325 from Firestore…', delay:0, color:'var(--txt2)' },
+  { icon:'📋', text:'Found 47 checkpoints to process (newest → oldest)…', delay:600, color:'var(--txt2)' },
+  { icon:'⟲', text:'Reverting #47 — restoring auth/refresh.ts…', delay:1200, color:'var(--amber)' },
+  { icon:'⟲', text:'Reverting #46 — closing MR !24 via GitLab API…', delay:1800, color:'var(--amber)' },
+  { icon:'⟲', text:'Reverting #45 — restoring auth/session.ts…', delay:2400, color:'var(--amber)' },
+  { icon:'🗑', text:'Deleting auth/middleware.ts (created by agent, didn\'t exist before)…', delay:3000, color:'var(--red)' },
+  { icon:'✓', text:'All 47 checkpoints reverted. Session archived as "reverted".', delay:3600, color:'var(--green)' },
+];
+
+// ── SCENE SWITCHING ───────────────────────────────────────────────────────────
+function goScene(idx) {
+  const prev = document.getElementById(SCENES[cur].id);
+  prev.classList.remove('shown');
+  setTimeout(() => prev.classList.remove('visible'), 300);
+
+  cur = Math.max(0, Math.min(idx, SCENES.length - 1));
+
+  const panel = document.getElementById(SCENES[cur].id);
+  panel.classList.add('visible');
+  setTimeout(() => panel.classList.add('shown'), 20);
+
+  // Update nav
+  document.querySelectorAll('.sb-item').forEach((el,i) => el.classList.toggle('active', i === SCENES[cur].nav));
+
+  // Update controls
+  document.getElementById('step-lbl').textContent = `Step ${cur+1} of ${SCENES.length}`;
+  document.getElementById('ctrl-fill').style.width = `${((cur+1)/SCENES.length)*100}%`;
+  document.getElementById('ctrl-label').textContent = SCENES[cur].label;
+  document.getElementById('prev-btn').disabled = cur === 0;
+  document.getElementById('next-btn').disabled = cur === SCENES.length - 1;
+  document.getElementById('next-btn').textContent = cur === SCENES.length - 1 ? '✓ Done' : 'Next →';
+
+  // Scene-specific init
+  if (cur === 1) initConductor();
+  if (cur === 2) initOracle();
+  if (cur === 3) initConference();
+  if (cur === 4) initLedger();
+  if (cur === 5) initRevert();
+}
+
+function nextScene() { if (cur < SCENES.length-1) goScene(cur+1); }
+function prevScene() { if (cur > 0) goScene(cur-1); }
+
+function toggleAuto() {
+  const btn = document.getElementById('auto-btn');
+  if (autoPlay) { clearInterval(autoPlay); autoPlay = null; btn.textContent = '▶ Auto-play'; }
+  else { btn.textContent = '⏸ Pause'; autoPlay = setInterval(() => { if (cur < SCENES.length-1) nextScene(); else { clearInterval(autoPlay); autoPlay=null; btn.textContent='▶ Auto-play'; }}, 6000); }
+}
+
+// ── CONDUCTOR ────────────────────────────────────────────────────────────────
+function initConductor() {
+  const log = document.getElementById('agent-log');
+  log.innerHTML = '';
+  const lines = [
+    {c:'var(--txt3)', t:'[Conductor] Sprint started · session-123-42-20260325'},
+    {c:'var(--teal)', t:'[Oracle]    Indexed 284 files · 1,847 functions'},
+    {c:'var(--purple2)',t:'[Planner]   Created 8-task sprint plan'},
+    {c:'var(--teal)', t:'[Coder]     task-1 done · auth/jwt.ts created'},
+    {c:'var(--blue)', t:'[Reviewer]  task-1 reviewed · approve'},
+    {c:'var(--teal)', t:'[Coder]     task-2 done · auth/session.ts created'},
+    {c:'var(--blue)', t:'[Reviewer]  task-2 reviewed · 1 medium finding'},
+    {c:'var(--teal)', t:'[Coder]     task-3 done · routes/auth.ts updated'},
+    {c:'var(--purple2)',t:'[Ledger]    checkpoint #40 saved · 20% milestone'},
+    {c:'var(--amber)', t:'[Manager]   Conference Room 20% · verdict: amber'},
+    {c:'var(--teal)', t:'[Coder]     task-4 in progress · auth/refresh.ts…'},
+    {c:'var(--red)',   t:'[Bug Scout] Scanning all files before 40% conf…'},
+  ];
+  lines.forEach((l,i) => {
+    setTimeout(() => {
+      const d = document.createElement('div');
+      d.style.cssText = `color:${l.c};opacity:0;transition:opacity .3s`;
+      d.textContent = l.t;
+      log.appendChild(d);
+      setTimeout(() => d.style.opacity = '1', 20);
+      log.scrollTop = log.scrollHeight;
+    }, i * 180);
+  });
+}
+
+// ── ORACLE ────────────────────────────────────────────────────────────────────
+function initOracle() { renderOracleResults(ORACLE_RESULTS); }
+
+function runOracleSearch() {
+  document.getElementById('oracle-res').innerHTML = '<div style="font-family:var(--mono);font-size:11px;color:var(--txt3);padding:8px 0">Searching with Vertex AI embeddings…</div>';
+  setTimeout(() => renderOracleResults(ORACLE_RESULTS), 700);
+}
+
+function renderOracleResults(results) {
+  const wrap = document.getElementById('oracle-res');
+  wrap.innerHTML = '';
+  results.forEach((r, i) => {
+    const el = document.createElement('div');
+    el.className = 'or-result';
+    el.innerHTML = `
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
+        <span class="or-path">${r.path}</span>
+        <span class="badge teal" style="font-size:10px">${r.lang}</span>
+        <span class="badge ${r.warn ? 'red' : 'gray'}" style="font-size:10px">${r.cat}</span>
+        <span class="or-score">similarity: ${r.sim}</span>
+      </div>
+      <div class="or-sig">${r.sig}</div>
+      <div class="or-desc">${r.desc}</div>
+      <div style="display:flex;gap:5px;margin-top:7px">${r.tags.map(t=>`<span class="badge gray" style="font-size:10px">${t}</span>`).join('')}</div>`;
+    wrap.appendChild(el);
+    setTimeout(() => el.classList.add('in'), i * 120);
+  });
+}
+
+// ── CONFERENCE ────────────────────────────────────────────────────────────────
+function initConference() {
+  const wrap = document.getElementById('conf-msgs');
+  wrap.innerHTML = '';
+  CONF_MSGS.forEach((m, i) => {
+    const el = document.createElement('div');
+    el.className = 'msg';
+    el.innerHTML = `
+      <div class="av" style="${m.avStyle}">${m.av}</div>
+      <div class="msg-body">
+        <div class="msg-meta"><span class="msg-name">${m.name}</span><span class="msg-role">${m.role}</span><span class="msg-time">${m.time}</span></div>
+        <div class="bubble ${m.cls}">${m.text}</div>
+      </div>`;
+    wrap.appendChild(el);
+    setTimeout(() => { el.classList.add('in'); wrap.scrollTop = wrap.scrollHeight; }, i * 400);
+  });
+
+  const vWrap = document.getElementById('agent-verdicts');
+  vWrap.innerHTML = '<div style="font-size:10px;font-family:var(--mono);color:var(--txt3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px">Agent verdicts</div>';
+  AGENT_VERDICTS.forEach(v => {
+    vWrap.innerHTML += `
+      <div style="margin-bottom:8px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
+          <div class="av" style="${v.avStyle};width:24px;height:24px;font-size:9px">${v.av}</div>
+          <div style="font-size:12px;font-weight:500">${v.name}</div>
+          <div style="font-size:10px;font-family:var(--mono);color:var(--txt3)">${v.role}</div>
+        </div>
+        <div style="padding:5px 9px;border-radius:5px;font-family:var(--mono);font-size:11px;border:1px solid;display:flex;align-items:center;gap:6px;${v.vStyle}">
+          <span>${v.verdict}</span><span style="margin-left:auto;opacity:.7">${v.conf}%</span>
+        </div>
+      </div>`;
+  });
+}
+
+// ── LEDGER ────────────────────────────────────────────────────────────────────
+function initLedger() {
+  const wrap = document.getElementById('ledger-entries');
+  wrap.innerHTML = '';
+  LEDGER_ENTRIES.forEach((e, i) => {
+    const el = document.createElement('div');
+    el.className = 'le';
+    el.innerHTML = `
+      <div class="le-hd" onclick="toggleLE(this)">
+        <div class="le-num">${e.num}</div>
+        <div class="le-ico" style="${e.icoStyle}">${e.ico}</div>
+        <div class="le-info">
+          <div class="le-action">${e.action}</div>
+          <div class="le-detail">${e.detail}</div>
+        </div>
+        <div class="le-right">
+          <span class="badge ${e.badge}">${e.badgeTxt}</span>
+          <div class="le-time">${e.time}</div>
+          <div style="color:var(--txt3);font-size:12px;transition:transform .2s">▾</div>
+        </div>
+      </div>
+      <div class="le-body">
+        <div style="display:flex;gap:6px;margin-bottom:6px">
+          <button class="ctrl-btn" style="background:var(--red-bg);border-color:rgba(240,64,96,.3);color:var(--red);font-size:10px;padding:4px 10px">⟲ Revert to ${e.num}</button>
+          <button class="ctrl-btn secondary" style="font-size:10px;padding:4px 10px">View diff</button>
+        </div>
+        <div class="diff">${e.diff.map(d=>`<div class="${d.t}">${d.l}</div>`).join('')}</div>
+      </div>`;
+    wrap.appendChild(el);
+    setTimeout(() => el.classList.add('in'), i * 100);
+  });
+}
+
+function toggleLE(hd) {
+  const body = hd.nextElementSibling;
+  const arrow = hd.querySelector('div[style*="▾"]') || hd.querySelector('div[style*="transform"]');
+  body.classList.toggle('open');
+  if (arrow) arrow.style.transform = body.classList.contains('open') ? 'rotate(180deg)' : '';
+}
+
+function showRevert() { document.getElementById('rv-banner').classList.add('show'); }
+function hideRevert() { document.getElementById('rv-banner').classList.remove('show'); }
+function doRevert()   { hideRevert(); goScene(5); }
+
+// ── REVERT DEMO ───────────────────────────────────────────────────────────────
+function initRevert() {
+  const wrap = document.getElementById('revert-steps');
+  const result = document.getElementById('revert-result');
+  wrap.innerHTML = '';
+  result.style.display = 'none';
+
+  REVERT_STEPS.forEach((s, i) => {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.style.cssText = `display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--bg1);border:1px solid var(--border);border-radius:6px;font-family:var(--mono);font-size:12px;opacity:0;transition:opacity .3s`;
+      el.innerHTML = `<span style="font-size:14px">${s.icon}</span><span style="color:${s.color}">${s.text}</span>`;
+      wrap.appendChild(el);
+      setTimeout(() => el.style.opacity = '1', 20);
+    }, s.delay);
+  });
+
+  setTimeout(() => {
+    result.style.display = 'block';
+    result.classList.add('slide-in');
+  }, 4200);
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+goScene(0);
+</script>
+</body>
+</html>
